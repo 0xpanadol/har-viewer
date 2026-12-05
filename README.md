@@ -121,6 +121,35 @@ src/
 
 All colors are semantic tokens in `src/styles/globals.css`, defined separately for light and dark. Chart colors (timing phases, status series) were checked for color-vision-deficiency separation and contrast in both modes. Status is never communicated by color alone — codes, labels and icons always accompany it.
 
+## Live streaming & embedding
+
+HAR Viewer can connect to an external WebSocket stream or delegate actions to an embedding host via page globals (or `VITE_HAR_VIEWER_STREAM` at build time). When neither is set, the app runs 100% offline.
+
+```ts
+window.HAR_VIEWER_STREAM = { url: 'ws://localhost:8080/ws', label: 'mitmproxy' }
+
+window.HAR_VIEWER_HOST = {
+  sourceLabel: 'mitmproxy',
+  onReplay: async (entry, signal) => ({ status, statusText, headers, body, durationMs }),
+  onDelete: (ids) => {
+    /* sync deletions to host */
+  },
+}
+```
+
+**Stream protocol** (JSON messages over WebSocket):
+
+- **Server → Client**:
+  - `{ type: 'hello', label?, creator?: { name, version } }` — opens a live capture
+  - `{ type: 'snapshot', entries: Array<{ id, entry }> }` — replaces all entries
+  - `{ type: 'entries/add' | 'entries/update', entries: Array<{ id, entry }> }` — upserts entries (set `entry.response._pending = true` for in-flight requests)
+  - `{ type: 'entries/remove', ids: number[] }` — removes entries
+  - `{ type: 'ws/messages', id: number, messages: WebSocketMessage[] }` — appends WebSocket frames to an entry
+  - `{ type: 'replay/result', requestId, status, statusText, headers, body, bodyTruncated?, durationMs }` / `{ type: 'replay/error', requestId, message }`
+- **Client → Server**:
+  - `{ type: 'replay', requestId: string, id: number }`
+  - `{ type: 'entries/remove', ids: number[] }`
+
 ## License
 
 MIT
