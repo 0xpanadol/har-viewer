@@ -165,16 +165,18 @@ describe('profilePerformance', () => {
     }
     const completedEntry = entry(1, {
       status: 200,
+      time: 40,
       responseHeaders: [{ name: 'content-encoding', value: 'gzip' }],
     })
     completedEntry.raw.response.bodySize = 100
     completedEntry.raw.response.content.size = 300
-
+    completedEntry.timings = { ...completedEntry.timings, send: 10, wait: 20, receive: 10 }
     const profile = profilePerformance([pendingEntry, completedEntry])
     expect(profile.compressed).toBe(1)
     expect(profile.uncompressed).toBe(0)
     expect(profile.wireBytes).toBe(100)
     expect(profile.decodedBytes).toBe(300)
     expect(profile.fresh).toBe(1)
+    expect(profile.avgPhases.find((p) => p.key === 'wait')?.avg).toBe(20)
   })
 })
