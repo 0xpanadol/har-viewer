@@ -1,14 +1,17 @@
 import { FileDown, LoaderCircle } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 
 export function LoadingScreen({
   label,
   detail,
   progress,
+  onCancel,
 }: {
   label: string
   detail?: string
   progress: number | null
+  onCancel?: () => void
 }) {
   return (
     <div className="grid h-full place-items-center p-6" role="status" aria-live="polite">
@@ -27,6 +30,11 @@ export function LoadingScreen({
             style={progress === null ? undefined : { width: `${Math.round(progress * 100)}%` }}
           />
         </div>
+        {onCancel && (
+          <Button variant="ghost" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
       </div>
     </div>
   )
