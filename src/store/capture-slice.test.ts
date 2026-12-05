@@ -63,4 +63,24 @@ describe('capture-slice live entry upserts', () => {
 
     store.closeCapture()
   })
+
+  it('preserves _webSocketMessages when the same id appears twice in one batch', () => {
+    const useTestStore = createTestStore()
+    const store = useTestStore.getState()
+    store.openLive({ label: 'Live Test', creator: { name: 'test', version: '1.0' } })
+
+    const wsMsg = { type: 'receive' as const, time: 100, opcode: 1, data: 'hello' }
+    const raw1 = { ...harEntry({ url: 'https://example.com/ws' }), _webSocketMessages: [wsMsg] }
+    const raw2 = harEntry({ url: 'https://example.com/ws', status: 200 })
+    store.upsertLiveEntries([
+      { id: 1, entry: raw1 },
+      { id: 1, entry: raw2 },
+    ])
+
+    const updated = useTestStore.getState().entries[0]
+    expect(updated?.raw._webSocketMessages).toEqual([wsMsg])
+    expect(updated?.status).toBe(200)
+
+    store.closeCapture()
+  })
 })

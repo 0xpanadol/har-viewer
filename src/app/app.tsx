@@ -5,7 +5,7 @@ import { useFileDrop } from '@/hooks/use-file-drop'
 import { useThemeEffect } from '@/hooks/use-theme'
 import { useUrlHashSync } from '@/hooks/use-url-sync'
 import { openFiles, restoreSession } from '@/services/capture'
-import { connectStream, streamConfig } from '@/services/stream'
+import { connectStream, disconnectStream, streamConfig } from '@/services/stream'
 import { applyCriteriaFromHash } from '@/services/url-state'
 import { useAppStore } from '@/store'
 import { useHasCapture } from '@/store/selectors'
@@ -50,7 +50,7 @@ export function App() {
   return (
     <TooltipProvider delayDuration={450} skipDelayDuration={150}>
       {connectingLive ? (
-        <LoadingScreen label="Connecting to live stream" progress={null} />
+        <LoadingScreen label="Connecting to live stream" progress={null} onCancel={disconnectStream} />
       ) : restoring ? (
         <LoadingScreen label="Restoring your last session" progress={null} />
       ) : loading ? (
