@@ -198,9 +198,10 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     const existingById = new Map(entries.map((e) => [e.id, e]))
     const byId = new Map<number, Entry>()
     for (const { id, entry } of incoming) {
+      const prev = byId.get(id) ?? existingById.get(id)
       const raw =
-        entry._webSocketMessages === undefined && existingById.has(id)
-          ? { ...entry, _webSocketMessages: existingById.get(id)!.raw._webSocketMessages }
+        entry._webSocketMessages === undefined && prev?.raw._webSocketMessages !== undefined
+          ? { ...entry, _webSocketMessages: prev.raw._webSocketMessages }
           : entry
       byId.set(id, toEntry(raw, id))
     }
