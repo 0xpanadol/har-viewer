@@ -2,10 +2,11 @@ import { Radio, SearchX } from 'lucide-react'
 import type { RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { isRequest } from '@/har/pages'
 import { useAppStore } from '@/store'
 import { selectCheckedSet, selectRows, useVisibleEntries } from '@/store/selectors'
 import { TABLE_ID, tableStyle } from './column-sizing'
-import type { ColumnLayout } from './columns'
+import { rowId, type ColumnLayout } from './columns'
 import { RequestList } from './request-list'
 import { TableHeader } from './table-header'
 
@@ -43,6 +44,8 @@ export function RequestTable({ layout, headerRef }: RequestTableProps) {
   const entries = useVisibleEntries()
   const rows = useAppStore(selectRows)
   const checked = useAppStore(selectCheckedSet)
+  const selectedId = useAppStore((s) => s.selectedId)
+  const isListed = rows.some((row) => isRequest(row) && row.id === selectedId)
 
   const allChecked = entries.length > 0 && entries.every((e) => checked.has(e.id))
   const someChecked = !allChecked && entries.some((e) => checked.has(e.id))
@@ -56,9 +59,12 @@ export function RequestTable({ layout, headerRef }: RequestTableProps) {
     <div
       id={TABLE_ID}
       role="grid"
+      // The keys that move the selection work everywhere. This is for screen readers to follow it.
+      tabIndex={0}
+      aria-activedescendant={isListed ? rowId(selectedId!) : undefined}
       aria-rowcount={rows.length + 1}
       aria-label="Requests"
-      className="@container flex min-h-0 flex-1 flex-col"
+      className="@container relative flex min-h-0 flex-1 flex-col outline-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
       style={tableStyle(layout)}
     >
       <TableHeader

@@ -1,4 +1,4 @@
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { formatNumber } from '@/lib/format'
@@ -8,8 +8,6 @@ import type { ViewId } from '@/store/ui-slice'
 import { VIEWS } from './views'
 
 export function ViewTabs() {
-  const view = useAppStore((s) => s.view)
-  const setView = useAppStore((s) => s.setView)
   const issues = useAppStore(selectIssueCount)
   const requests = useAppStore((s) => s.entries.length)
   const comparing = useAppStore((s) => s.comparison !== null)
@@ -22,7 +20,7 @@ export function ViewTabs() {
   }
 
   return (
-    <Tabs value={view} onValueChange={(v) => setView(v as ViewId)}>
+    <nav>
       <TabsList className="border-b bg-panel px-4" aria-label="Views">
         {VIEWS.map((v, i) => {
           const count = badge(v.id)
@@ -46,6 +44,6 @@ export function ViewTabs() {
           )
         })}
       </TabsList>
-    </Tabs>
+    </nav>
   )
 }

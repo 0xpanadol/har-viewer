@@ -4,6 +4,7 @@ import { lazy, Suspense, type ComponentType } from 'react'
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { SheetContent } from '@/components/ui/dialog'
+import { TabsContent } from '@/components/ui/tabs'
 import { useIsDesktop } from '@/hooks/use-media-query'
 import { useAppStore } from '@/store'
 import type { ViewId } from '@/store/ui-slice'
@@ -37,12 +38,18 @@ function ViewFallback() {
 function ActiveView() {
   const view = useAppStore((s) => s.view)
   const View = VIEW_COMPONENTS[view]
+  const { label, filtered } = viewById(view)
   return (
-    <ErrorBoundary key={view} label={viewById(view).label}>
-      <Suspense fallback={<ViewFallback />}>
-        <View />
-      </Suspense>
-    </ErrorBoundary>
+    <main className="h-full">
+      <TabsContent value={view} tabIndex={undefined} className="h-full">
+        {filtered && <h1 className="sr-only">{label}</h1>}
+        <ErrorBoundary key={view} label={label}>
+          <Suspense fallback={<ViewFallback />}>
+            <View />
+          </Suspense>
+        </ErrorBoundary>
+      </TabsContent>
+    </main>
   )
 }
 

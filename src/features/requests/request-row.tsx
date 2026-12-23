@@ -13,7 +13,7 @@ import type { CaptureRange, Entry } from '@/har/types'
 import { cn } from '@/lib/cn'
 import { formatBytes, formatDuration } from '@/lib/format'
 import type { ColumnId } from '@/store/ui-slice'
-import { ROW_HEIGHT, type ColumnDefinition } from './columns'
+import { ROW_HEIGHT, rowId, type ColumnDefinition } from './columns'
 import { NameCell, WaterfallCell } from './row-cells'
 
 export interface RowProps {
@@ -109,6 +109,7 @@ export const RequestRow = memo(function RequestRow(props: RowProps) {
 
   return (
     <div
+      id={rowId(entry.id)}
       role="row"
       aria-rowindex={index + 2}
       aria-selected={selected}

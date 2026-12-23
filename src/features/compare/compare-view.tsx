@@ -42,6 +42,7 @@ export function CompareView() {
       <EmptyState
         icon={<GitCompareArrows />}
         title="Compare two captures"
+        titleAs="h1"
         description={`Load a second HAR — e.g. after a deploy or config change — to see what got faster, slower, added or removed compared to ${fileName}.`}
         action={
           <>

@@ -4,12 +4,21 @@ import { cn } from '@/lib/cn'
 interface EmptyStateProps {
   icon?: ReactNode
   title: string
+  /** A heading when this is all there is in a view. */
+  titleAs?: 'p' | 'h1'
   description?: ReactNode
   action?: ReactNode
   className?: string
 }
 
-export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({
+  icon,
+  title,
+  titleAs: Title = 'p',
+  description,
+  action,
+  className,
+}: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center justify-center gap-3 px-6 py-12 text-center', className)}>
       {icon && (
@@ -18,7 +27,7 @@ export function EmptyState({ icon, title, description, action, className }: Empt
         </div>
       )}
       <div className="flex max-w-sm flex-col gap-1">
-        <p className="text-[13px] font-medium">{title}</p>
+        <Title className="text-[13px] font-medium">{title}</Title>
         {description && <p className="text-xs text-pretty text-muted-foreground">{description}</p>}
       </div>
       {action}

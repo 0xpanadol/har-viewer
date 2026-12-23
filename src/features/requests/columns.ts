@@ -66,6 +66,9 @@ const NAME = COLUMNS.find(({ id }) => id === 'url')!
 
 export const ROW_HEIGHT = 32
 
+/** The id of the element that shows a request. */
+export const rowId = (entryId: number) => `request-${entryId}`
+
 /** Checkbox and row number, which are always there. */
 const LEADING = '36px 48px'
 const LEADING_WIDTH = 84

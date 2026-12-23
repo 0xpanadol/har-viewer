@@ -92,7 +92,7 @@ export function SearchField({ className }: { className?: string }) {
                 variant="ghost"
                 size="xs"
                 className="gap-1 px-1.5 text-muted-foreground"
-                aria-label="Search scope"
+                aria-label={`Search in: ${scopeLabel}`}
               >
                 {scopeLabel}
                 <ChevronDown />
