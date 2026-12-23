@@ -148,7 +148,7 @@ window.HAR_VIEWER_HOST = {
   - `{ type: 'replay/result', requestId, status, statusText, headers, body, bodyTruncated?, durationMs }` / `{ type: 'replay/error', requestId, message }`
 - **Client → Server**:
   - `{ type: 'replay', requestId: string, id: number }`
-  - `{ type: 'entries/remove', ids: number[] }`
+  - `{ type: 'delete', id: number }` — sent once per deleted request
 
 ## License
 
