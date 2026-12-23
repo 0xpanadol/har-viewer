@@ -1,4 +1,4 @@
-import { tryParseJson } from '../decode'
+import { survivesJsonParse } from '../json'
 import type { HarEntry } from '../types'
 
 const SKIPPED_HEADERS = new Set(['host', 'content-length', 'connection'])
@@ -38,6 +38,12 @@ function headerObject(p: RequestParts): Record<string, string> {
   return headers
 }
 
+/**
+ * The body as a value to write out as code, or undefined when it has to be sent as text: it isn't
+ * JSON, or it holds something a JavaScript or Python value would change, like a 20-digit id.
+ */
+const jsonBody = (body: string): unknown => (survivesJsonParse(body) ? JSON.parse(body) : undefined)
+
 const indentJson = (value: unknown, pad: string) => JSON.stringify(value, null, 2).replace(/\n/g, `\n${pad}`)
 
 export function toCurl(raw: HarEntry): string {
@@ -67,7 +73,7 @@ export function toAxios(raw: HarEntry): string {
   const headers = headerObject(p)
   if (Object.keys(headers).length) config.push(`  headers: ${indentJson(headers, '  ')}`)
   if (p.body) {
-    const json = tryParseJson(p.body)
+    const json = jsonBody(p.body)
     config.push(`  data: ${json === undefined ? JSON.stringify(p.body) : indentJson(json, '  ')}`)
   }
   return `await axios({\n${config.join(',\n')}\n})`
@@ -96,9 +102,13 @@ export function toPython(raw: HarEntry): string {
   const headers = headerObject(p)
   if (Object.keys(headers).length) args.push(`    headers=${toPythonLiteral(headers, '    ')}`)
   if (p.body) {
-    const json = tryParseJson(p.body)
+    const json = jsonBody(p.body)
+    // Encoded explicitly: older urllib3 versions send text as Latin-1 and fail on other characters.
+    const encode = /\P{ASCII}/u.test(p.body) ? '.encode()' : ''
     args.push(
-      json === undefined ? `    data=${JSON.stringify(p.body)}` : `    json=${toPythonLiteral(json, '    ')}`,
+      json === undefined
+        ? `    data=${JSON.stringify(p.body)}${encode}`
+        : `    json=${toPythonLiteral(json, '    ')}`,
     )
   }
   return `import requests\n\nresponse = requests.request(\n${args.join(',\n')},\n)\nprint(response.status_code)\nprint(response.text)`

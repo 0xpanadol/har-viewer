@@ -1,3 +1,5 @@
+import type { JsonNode } from '@/har/json'
+
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
 
 /** JSONPath-style child path: `$.data[0]["content-type"]`. */
@@ -9,11 +11,13 @@ export const childPath = (parent: string, key: string | number) =>
       : `${parent}[${JSON.stringify(key)}]`
 
 /** Every object/array path — used by "collapse all". */
-export function containerPaths(value: unknown, path = '$', out: string[] = []): string[] {
-  if (value && typeof value === 'object') {
+export function containerPaths(node: JsonNode, path = '$', out: string[] = []): string[] {
+  if (node.type === 'array') {
     out.push(path)
-    if (Array.isArray(value)) value.forEach((v, i) => containerPaths(v, childPath(path, i), out))
-    else for (const [k, v] of Object.entries(value)) containerPaths(v, childPath(path, k), out)
+    node.items.forEach((item, i) => containerPaths(item, childPath(path, i), out))
+  } else if (node.type === 'object') {
+    out.push(path)
+    for (const { key, value } of node.members) containerPaths(value, childPath(path, key), out)
   }
   return out
 }

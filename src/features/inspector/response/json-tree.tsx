@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { memo } from 'react'
 import { highlight, useFindQuery } from '@/components/find-query'
+import type { JsonNode as Node, JsonScalar } from '@/har/json'
 import { cn } from '@/lib/cn'
 import { childPath } from './json-paths'
 import { syntaxClass } from './syntax'
@@ -8,7 +9,7 @@ import { syntaxClass } from './syntax'
 const INDENT = 16
 interface NodeProps {
   name?: string
-  value: unknown
+  value: Node
   path: string
   depth: number
   last: boolean
@@ -16,13 +17,9 @@ interface NodeProps {
   onToggle: (path: string) => void
 }
 
-function Scalar({ value }: { value: unknown }) {
+function Scalar({ value }: { value: JsonScalar }) {
   const query = useFindQuery()
-  if (typeof value === 'string')
-    return <span className={syntaxClass.string}>{highlight(JSON.stringify(value), query)}</span>
-  if (typeof value === 'number')
-    return <span className={syntaxClass.number}>{highlight(String(value), query)}</span>
-  return <span className={syntaxClass.literal}>{String(value)}</span>
+  return <span className={syntaxClass[value.type]}>{highlight(value.source, query)}</span>
 }
 
 function JsonNode({ name, value, path, depth, last, collapsed, onToggle }: NodeProps) {
@@ -36,7 +33,7 @@ function JsonNode({ name, value, path, depth, last, collapsed, onToggle }: NodeP
   )
   const pad = { paddingLeft: depth * INDENT + 20 }
 
-  if (!value || typeof value !== 'object') {
+  if (value.type !== 'object' && value.type !== 'array') {
     return (
       <div data-path={path} style={pad} className="break-all hover:bg-muted/40">
         {label}
@@ -46,10 +43,10 @@ function JsonNode({ name, value, path, depth, last, collapsed, onToggle }: NodeP
     )
   }
 
-  const isArray = Array.isArray(value)
-  const children: Array<[string | number, unknown]> = isArray
-    ? value.map((v, i) => [i, v])
-    : Object.entries(value)
+  const isArray = value.type === 'array'
+  const children: Array<[string | number, Node]> = isArray
+    ? value.items.map((item, i) => [i, item])
+    : value.members.map((member) => [member.key, member.value])
   const [open, close] = isArray ? ['[', ']'] : ['{', '}']
   if (!children.length) {
     return (
@@ -96,7 +93,8 @@ function JsonNode({ name, value, path, depth, last, collapsed, onToggle }: NodeP
         <>
           {children.map(([key, child], i) => (
             <JsonNode
-              key={key}
+              // Not the JSON key: a body may repeat one.
+              key={i}
               name={isArray ? undefined : String(key)}
               value={child}
               path={childPath(path, key)}
@@ -117,7 +115,7 @@ function JsonNode({ name, value, path, depth, last, collapsed, onToggle }: NodeP
 }
 
 interface JsonTreeProps {
-  value: unknown
+  value: Node
   collapsed: ReadonlySet<string>
   onToggle: (path: string) => void
 }

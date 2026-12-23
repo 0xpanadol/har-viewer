@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { entry, harEntry } from '../test-utils'
 import { mergeLogs, sanitizeEntries } from './har'
-import { shellQuote, toCurl, toPython, toPythonLiteral } from './snippets'
+import { shellQuote, toAxios, toCurl, toPython, toPythonLiteral } from './snippets'
 import { toCookieHeader, toCsv, toNetscapeCookies } from './tabular'
 
 describe('snippets', () => {
@@ -35,6 +35,22 @@ describe('snippets', () => {
     )
     const code = toPython(harEntry({ url: 'https://x.com/?debug=true' }))
     expect(code).toContain('"https://x.com/?debug=true"')
+  })
+
+  it('writes a JSON body as code only when that sends the same data', () => {
+    const body = (requestBody: string) => harEntry({ method: 'POST', requestBody })
+    expect(toPython(body('{"id":1}'))).toContain('json={\n        "id": 1,')
+    expect(toAxios(body('{"id":1}'))).toContain('data: {\n    "id": 1')
+
+    const longId = body('{"id":12345678901234567890}')
+    expect(toPython(longId)).toContain(String.raw`data="{\"id\":12345678901234567890}"`)
+    expect(toAxios(longId)).toContain(String.raw`data: "{\"id\":12345678901234567890}"`)
+  })
+
+  it('encodes text bodies that are not ASCII for Python', () => {
+    const python = (requestBody: string) => toPython(harEntry({ method: 'POST', requestBody }))
+    expect(python('name=Zoë')).toContain('data="name=Zoë".encode()')
+    expect(python('name=Zoe')).toContain('data="name=Zoe",')
   })
 })
 

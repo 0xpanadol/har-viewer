@@ -3,31 +3,39 @@ import { CodeBlock } from '@/components/code-block'
 import { Highlight } from '@/components/highlight'
 import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
-import { prettyJson, tryParseJson } from '@/har/decode'
+import { formatJson, parseJson, type JsonNode } from '@/har/json'
 import { formatBytes } from '@/lib/format'
 
 interface GraphQlBody {
   query: string
-  operationName?: string
-  variables?: Record<string, unknown>
+  operationName: string | undefined
+  variables: JsonNode | undefined
 }
 
-const isGraphQl = (value: unknown): value is GraphQlBody =>
-  typeof value === 'object' && value !== null && typeof (value as GraphQlBody).query === 'string'
+function asGraphQl(body: JsonNode): GraphQlBody | null {
+  if (body.type !== 'object') return null
+  const member = (key: string) => body.members.findLast((m) => m.key === key)?.value
+  const text = (node: JsonNode | undefined) =>
+    node?.type === 'string' ? (JSON.parse(node.source) as string) : undefined
+  const query = text(member('query'))
+  if (query === undefined) return null
+  return { query, operationName: text(member('operationName')), variables: member('variables') }
+}
 
-function GraphQl({ body, raw }: { body: GraphQlBody; raw: unknown }) {
+function GraphQl({ body, raw }: { body: GraphQlBody; raw: JsonNode }) {
+  const { query, operationName, variables } = body
   return (
     <>
-      <Section title={body.operationName ? `GraphQL · ${body.operationName}` : 'GraphQL query'}>
-        <CodeBlock content={body.query} />
+      <Section title={operationName ? `GraphQL · ${operationName}` : 'GraphQL query'}>
+        <CodeBlock content={query} />
       </Section>
-      {body.variables && Object.keys(body.variables).length > 0 && (
-        <Section title="Variables" count={Object.keys(body.variables).length}>
-          <CodeBlock content={prettyJson(body.variables)} />
+      {variables?.type === 'object' && variables.members.length > 0 && (
+        <Section title="Variables" count={variables.members.length}>
+          <CodeBlock content={formatJson(variables)} />
         </Section>
       )}
       <Section title="Raw body" defaultOpen={false}>
-        <CodeBlock content={prettyJson(raw)} />
+        <CodeBlock content={formatJson(raw)} />
       </Section>
     </>
   )
@@ -80,13 +88,14 @@ function Multipart({ text, boundary }: { text: string; boundary: string }) {
 /** Picks the most useful rendering for a request body based on its type and shape. */
 export function PayloadBody({ text, mimeType }: { text: string; mimeType: string }) {
   const mime = mimeType.toLowerCase()
-  const json = tryParseJson(text)
+  const json = parseJson(text)
 
-  if (json !== undefined) {
-    if (isGraphQl(json)) return <GraphQl body={json} raw={json} />
+  if (json) {
+    const graphQl = asGraphQl(json)
+    if (graphQl) return <GraphQl body={graphQl} raw={json} />
     return (
       <Section title="JSON body">
-        <CodeBlock content={prettyJson(json)} />
+        <CodeBlock content={formatJson(json)} />
       </Section>
     )
   }

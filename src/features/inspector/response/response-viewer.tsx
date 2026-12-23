@@ -4,7 +4,7 @@ import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl, SegmentedItem, Toggle } from '@/components/ui/tabs'
 import { Tooltip } from '@/components/ui/tooltip'
-import { prettyJson, tryParseJson } from '@/har/decode'
+import { formatJson, parseJson } from '@/har/json'
 import { copyText } from '@/lib/clipboard'
 import { downloadText } from '@/lib/download'
 import { formatBytes, formatNumber } from '@/lib/format'
@@ -34,9 +34,9 @@ interface ResponseViewerProps {
 }
 
 export function ResponseViewer({ text, language, mimeType, size }: ResponseViewerProps) {
-  const parsed = language === 'json' ? tryParseJson(text) : undefined
-  const canTree = parsed !== null && typeof parsed === 'object' && text.length <= TREE_LIMIT
-  const pretty = parsed !== undefined ? prettyJson(parsed) : text
+  const parsed = language === 'json' ? parseJson(text) : undefined
+  const canTree = (parsed?.type === 'object' || parsed?.type === 'array') && text.length <= TREE_LIMIT
+  const pretty = parsed ? formatJson(parsed) : text
   const truncated = pretty.length > SOURCE_LIMIT
   const source = truncated ? pretty.slice(0, SOURCE_LIMIT) : pretty
 
@@ -59,7 +59,7 @@ export function ResponseViewer({ text, language, mimeType, size }: ResponseViewe
     if (path && path !== hoverPath) setHoverPath(path)
   }
 
-  const tree = mode === 'tree' && canTree
+  const tree = mode === 'tree' && canTree ? parsed : undefined
   const lineCount = source.split('\n').length
 
   return (
@@ -94,7 +94,7 @@ export function ResponseViewer({ text, language, mimeType, size }: ResponseViewe
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => setCollapsed(new Set(containerPaths(parsed).filter((p) => p !== '$')))}
+                onClick={() => setCollapsed(new Set(containerPaths(tree).filter((p) => p !== '$')))}
                 aria-label="Collapse all"
               >
                 <ChevronsDownUp />
@@ -152,7 +152,7 @@ export function ResponseViewer({ text, language, mimeType, size }: ResponseViewe
 
       <div className="min-h-0 flex-1 overflow-auto" onMouseOver={tree ? onHover : undefined}>
         {tree ? (
-          <JsonTree value={parsed} collapsed={collapsed} onToggle={onToggle} />
+          <JsonTree value={tree} collapsed={collapsed} onToggle={onToggle} />
         ) : (
           <SourceView text={source} language={language} wrap={wrap} lineNumbers={lineNumbers} />
         )}

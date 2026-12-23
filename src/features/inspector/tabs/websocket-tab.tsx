@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { matchesQuery, MIN_QUERY, useFindQuery } from '@/components/find-query'
 import { Highlight } from '@/components/highlight'
 import { SegmentedControl, SegmentedItem } from '@/components/ui/tabs'
-import { prettyJson, tryParseJson } from '@/har/decode'
+import { formatJson, parseJson } from '@/har/json'
 import type { Entry, WebSocketMessage } from '@/har/types'
 import { cn } from '@/lib/cn'
 import { formatBytes } from '@/lib/format'
@@ -12,7 +12,7 @@ type Direction = 'all' | 'send' | 'receive'
 
 function MessageRow({ message, start }: { message: WebSocketMessage; start: number }) {
   const [open, setOpen] = useState(false)
-  const json = tryParseJson(message.data)
+  const json = open ? parseJson(message.data) : undefined
   const sent = message.type === 'send'
   return (
     <li className="border-b border-border/60">
@@ -29,7 +29,7 @@ function MessageRow({ message, start }: { message: WebSocketMessage; start: numb
         <span className="text-subtle-foreground tabular">+{(message.time - start).toFixed(3)}s</span>
         <span className="text-right text-subtle-foreground tabular">{formatBytes(message.data.length)}</span>
         <span className={cn('min-w-0', open ? 'break-all whitespace-pre-wrap' : 'truncate')}>
-          <Highlight text={open && json !== undefined ? prettyJson(json) : message.data} />
+          <Highlight text={json ? formatJson(json) : message.data} />
         </span>
       </button>
     </li>

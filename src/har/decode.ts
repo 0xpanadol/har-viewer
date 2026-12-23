@@ -1,17 +1,7 @@
+import { formatJson, parseJson } from './json'
+
 const PRINTABLE = /^[\x20-\x7E\r\n\t]+$/
 const BASE64_TOKEN = /^[A-Za-z0-9+/=_-]{20,}$/
-
-export function tryParseJson(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
-export function prettyJson(value: unknown): string {
-  return JSON.stringify(value, null, 2)
-}
 
 export function tryDecodeBase64(text: string): string | null {
   try {
@@ -43,8 +33,8 @@ export function decodeHint(value: string): { kind: 'url' | 'base64'; text: strin
   if (BASE64_TOKEN.test(value)) {
     const decoded = tryDecodeBase64(value)
     if (decoded && PRINTABLE.test(decoded.slice(0, 120))) {
-      const json = tryParseJson(decoded)
-      return { kind: 'base64', text: json === undefined ? decoded : JSON.stringify(json) }
+      const json = parseJson(decoded)
+      return { kind: 'base64', text: json ? formatJson(json, 0) : decoded }
     }
   }
   return null
