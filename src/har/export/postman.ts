@@ -1,13 +1,11 @@
 import { noteIn } from '../annotations'
 import { graphQlOperation, operationText } from '../graphql'
-import { findHeader } from '../headers'
+import { findHeader, isNamed } from '../headers'
+import { sentRequest } from '../sent-request'
 import type { HarEntry } from '../types'
 
-const SKIPPED = new Set(['host', 'content-length', 'connection'])
-
 function toItem(entry: HarEntry) {
-  const url = entry.request?.url ?? ''
-  const method = entry.request?.method || 'GET'
+  const { method, url, headers, body } = sentRequest(entry.request)
   let parsed: URL | null = null
   try {
     parsed = new URL(url)
@@ -17,9 +15,10 @@ function toItem(entry: HarEntry) {
 
   const request: Record<string, unknown> = {
     method,
-    header: (entry.request?.headers ?? [])
-      .filter((h) => !SKIPPED.has(h.name.toLowerCase()) && !h.name.startsWith(':'))
-      .map((h) => ({ key: h.name, value: h.value })),
+    // Postman asks for the encodings that it can read.
+    header: headers
+      .filter((h) => !isNamed('accept-encoding')(h))
+      .map(({ name, value }) => ({ key: name, value })),
     url: {
       raw: url,
       protocol: parsed?.protocol.replace(':', '') ?? 'https',
@@ -33,11 +32,10 @@ function toItem(entry: HarEntry) {
   const note = noteIn(entry)
   if (note) request.description = note
 
-  const text = entry.request?.postData?.text
-  if (text) {
-    const contentType = findHeader(entry.request.headers, 'content-type') ?? ''
+  if (body) {
+    const contentType = findHeader(headers, 'content-type') ?? ''
     const language = contentType.includes('json') ? 'json' : contentType.includes('xml') ? 'xml' : undefined
-    request.body = { mode: 'raw', raw: text, ...(language ? { options: { raw: { language } } } : {}) }
+    request.body = { mode: 'raw', raw: body, ...(language ? { options: { raw: { language } } } : {}) }
   }
 
   const operation = graphQlOperation(entry)

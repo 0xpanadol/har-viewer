@@ -22,6 +22,7 @@ const CONTENT_TYPES: Record<string, string> = {
 
 function warningsFor(entry: Entry, { draft, sender }: Replay): string[] {
   const { method, body } = draft
+  const { text, params = [] } = entry.raw.request?.postData ?? {}
   const warnings: string[] = []
   if (!body) {
     if (requestBodyText(entry) === undefined) warnings.push('The capture leaves out the body that was sent.')
@@ -29,6 +30,9 @@ function warningsFor(entry: Entry, { draft, sender }: Replay): string[] {
   }
   if (sender === 'page' && !pageSendsBody(method)) {
     warnings.push(`Browsers don’t send a body with ${method}. It is only used in “Copy as”.`)
+  }
+  if (!text && params.some((p) => p.fileName && !p.value)) {
+    warnings.push('The capture leaves out what was in the files that were sent.')
   }
   if (isBinary(body)) warnings.push('This isn’t text, so the capture may not have it exactly as it was sent.')
   const error = /json/i.test(contentType(draft)) ? jsonError(body) : null
@@ -43,10 +47,12 @@ interface TextProps {
 }
 
 function Text({ value, onChange, label }: TextProps) {
+  // A text field turns every line end into a line feed, but the parts of a form need both characters.
+  const lineEnd = value.includes('\r\n') ? '\r\n' : '\n'
   return (
     <textarea
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => onChange(e.target.value.replaceAll('\n', lineEnd))}
       aria-label={label}
       placeholder="No body"
       autoCapitalize="off"

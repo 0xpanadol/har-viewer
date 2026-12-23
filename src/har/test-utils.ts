@@ -1,5 +1,5 @@
 import { toEntry } from './parse'
-import type { Entry, HarEntry } from './types'
+import type { Entry, HarEntry, HarPostData } from './types'
 
 type EntryOverrides = {
   method?: string
@@ -12,7 +12,9 @@ type EntryOverrides = {
   wait?: number
   requestHeaders?: Array<{ name: string; value: string }>
   responseHeaders?: Array<{ name: string; value: string }>
+  /** Sent as JSON. */
   requestBody?: string
+  postData?: HarPostData
   responseBody?: string
   redirectURL?: string
   initiator?: string
@@ -40,6 +42,7 @@ export function harEntry(o: EntryOverrides = {}): HarEntry {
       headersSize: -1,
       bodySize: 0,
       ...(o.requestBody ? { postData: { mimeType: 'application/json', text: o.requestBody } } : {}),
+      ...(o.postData ? { postData: o.postData } : {}),
     },
     response: {
       status: o.status ?? 200,

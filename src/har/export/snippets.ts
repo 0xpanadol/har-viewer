@@ -1,39 +1,62 @@
-import { isDerivedHeader } from '../headers'
+import { findHeader, isNamed } from '../headers'
 import { survivesJsonParse } from '../json'
-import type { HarEntry } from '../types'
+import { sentRequest, type SentRequest } from '../sent-request'
+import type { HarEntry, HarNameValue } from '../types'
 
-/** POSIX single-quote escaping: 'it'\''s' */
-export const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
-const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`
+/** Control characters that a terminal or an editor would change. Line feeds aren't among them. */
+const CONTROL = /[^\P{Cc}\n\u0080-\u009f]/u
+const ESCAPES: Record<string, string> = { '\n': 'n', '\r': 'r', '\t': 't' }
 
-interface RequestParts {
-  url: string
-  method: string
-  headers: Array<[string, string]>
-  cookie: string
-  body: string | undefined
+/** One argument for bash and zsh, and for any other shell if it has no control characters. */
+export function shellQuote(text: string): string {
+  if (!CONTROL.test(text)) return `'${text.replaceAll("'", `'\\''`)}'`
+  const escaped = text.replace(/[\\'!\p{Cc}]/gu, (c) => {
+    if (c === '\\' || c === "'") return `\\${c}`
+    if (c >= '\u0080') return c
+    // Bash would look for "!" in the commands from before.
+    return `\\${ESCAPES[c] ?? c.charCodeAt(0).toString(8).padStart(3, '0')}`
+  })
+  return `$'${escaped}'`
 }
 
-function partsOf(raw: HarEntry): RequestParts {
-  const request = raw.request
-  const headers = (request?.headers ?? [])
-    .filter((h) => !isDerivedHeader(h, request?.url ?? '') && h.name.toLowerCase() !== 'cookie')
-    .map((h): [string, string] => [h.name, h.value])
-  const fromCookies = (request?.cookies ?? []).map((c) => `${c.name}=${c.value}`).join('; ')
-  const fromHeader = request?.headers?.find((h) => h.name.toLowerCase() === 'cookie')?.value ?? ''
+/** Typographic quotes end a text in PowerShell just like straight ones. */
+export function powerShellQuote(text: string): string {
+  if (!CONTROL.test(text)) return `'${text.replace(/['‘’‚‛]/g, '$&$&')}'`
+  const escaped = text.replace(/[`$"“”„\p{Cc}]/gu, (c) => {
+    if (!/\p{Cc}/u.test(c)) return `\`${c}`
+    return ESCAPES[c] ? `\`${ESCAPES[c]}` : `$([char]${c.charCodeAt(0)})`
+  })
+  return `"${escaped}"`
+}
+
+interface RequestParts extends SentRequest {
+  /** Whether the server was told that it can compress the response. */
+  compressed: boolean
+}
+
+function partsOf({ request }: HarEntry): RequestParts {
+  const sent = sentRequest(request)
+  const isEncoding = isNamed('accept-encoding')
   return {
-    url: request?.url ?? '',
-    method: request?.method || 'GET',
-    headers,
-    cookie: fromCookies || fromHeader,
-    body: request?.postData?.text || undefined,
+    ...sent,
+    // Whatever sends the request asks for what it can read, and most can't read all that browsers can.
+    headers: sent.headers.filter((h) => !isEncoding(h)),
+    compressed: sent.headers.some(isEncoding),
   }
 }
 
-function headerObject(p: RequestParts): Record<string, string> {
-  const headers = Object.fromEntries(p.headers)
-  if (p.cookie) headers['Cookie'] = p.cookie
-  return headers
+/** Each name once, whatever its case, for what can't have two. */
+function headerObject(headers: readonly HarNameValue[]): Record<string, string> {
+  const names = new Map<string, string>()
+  const values: Record<string, string> = {}
+  for (const { name, value } of headers) {
+    const known = names.get(name.toLowerCase())
+    if (known === undefined) {
+      names.set(name.toLowerCase(), name)
+      values[name] = value
+    } else values[known] += `, ${value}`
+  }
+  return values
 }
 
 /**
@@ -44,13 +67,25 @@ const jsonBody = (body: string): unknown => (survivesJsonParse(body) ? JSON.pars
 
 const indentJson = (value: unknown, pad: string) => JSON.stringify(value, null, 2).replace(/\n/g, `\n${pad}`)
 
+/** These commands send this type with a body that has none, unless it is taken out. */
+const hasNoType = ({ headers, body }: RequestParts) =>
+  Boolean(body) && findHeader(headers, 'content-type') === undefined
+
 export function toCurl(raw: HarEntry): string {
   const p = partsOf(raw)
   const lines = [`curl ${shellQuote(p.url)}`]
-  if (p.method !== 'GET') lines.push(`-X ${p.method}`)
-  for (const [name, value] of p.headers) lines.push(`-H ${shellQuote(`${name}: ${value}`)}`)
-  if (p.cookie) lines.push(`-b ${shellQuote(p.cookie)}`)
+  // With -X HEAD it would wait for a body that never comes.
+  if (p.method === 'HEAD' && !p.body) lines.push('--head')
+  else if (p.method !== 'GET' || p.body) lines.push(`-X ${p.method}`)
+  // These stand for several addresses otherwise.
+  if (/[[\]{}]/.test(p.url)) lines.push('--globoff')
+  // Cookies, too: curl leaves out the ones given with -b when they are longer than 4 KB.
+  for (const { name, value } of p.headers) {
+    lines.push(`-H ${shellQuote(value ? `${name}: ${value}` : `${name};`)}`)
+  }
+  if (hasNoType(p)) lines.push(`-H 'Content-Type:'`)
   if (p.body) lines.push(`--data-raw ${shellQuote(p.body)}`)
+  if (p.compressed) lines.push('--compressed')
   return lines.join(' \\\n  ')
 }
 
@@ -58,7 +93,7 @@ export function toFetch(raw: HarEntry): string {
   const p = partsOf(raw)
   const options: string[] = []
   if (p.method !== 'GET') options.push(`  method: ${JSON.stringify(p.method)}`)
-  const headers = headerObject(p)
+  const headers = headerObject(p.headers)
   if (Object.keys(headers).length) options.push(`  headers: ${indentJson(headers, '  ')}`)
   if (p.body) options.push(`  body: ${JSON.stringify(p.body)}`)
   const init = options.length ? `, {\n${options.join(',\n')}\n}` : ''
@@ -68,7 +103,7 @@ export function toFetch(raw: HarEntry): string {
 export function toAxios(raw: HarEntry): string {
   const p = partsOf(raw)
   const config = [`  url: ${JSON.stringify(p.url)}`, `  method: ${JSON.stringify(p.method.toLowerCase())}`]
-  const headers = headerObject(p)
+  const headers = headerObject(p.headers)
   if (Object.keys(headers).length) config.push(`  headers: ${indentJson(headers, '  ')}`)
   if (p.body) {
     const json = jsonBody(p.body)
@@ -97,7 +132,7 @@ export function toPythonLiteral(value: unknown, pad = ''): string {
 export function toPython(raw: HarEntry): string {
   const p = partsOf(raw)
   const args = [`    ${JSON.stringify(p.method)}`, `    ${JSON.stringify(p.url)}`]
-  const headers = headerObject(p)
+  const headers = headerObject(p.headers)
   if (Object.keys(headers).length) args.push(`    headers=${toPythonLiteral(headers, '    ')}`)
   if (p.body) {
     const json = jsonBody(p.body)
@@ -115,26 +150,85 @@ export function toPython(raw: HarEntry): string {
 export function toWget(raw: HarEntry): string {
   const p = partsOf(raw)
   const lines = [`wget ${shellQuote(p.url)}`]
-  if (p.method !== 'GET') lines.push(`--method=${p.method}`)
-  for (const [name, value] of p.headers) lines.push(`--header=${shellQuote(`${name}: ${value}`)}`)
-  if (p.cookie) lines.push(`--header=${shellQuote(`Cookie: ${p.cookie}`)}`)
+  if (p.method !== 'GET' || p.body) lines.push(`--method=${p.method}`)
+  for (const [name, value] of Object.entries(headerObject(p.headers))) {
+    lines.push(`--header=${shellQuote(`${name}: ${value}`)}`)
+  }
   if (p.body) lines.push(`--body-data=${shellQuote(p.body)}`)
   lines.push('-O -')
   return lines.join(' \\\n  ')
 }
 
+/** What PowerShell's cookie container takes. It refuses a comma, which JSON in a cookie has. */
+const CONTAINED_COOKIE = /^([^\s=;,$][^\s=;,]*)=([^;,]*)$/
+
+/**
+ * Windows PowerShell leaves out a Cookie header without a word, so cookies go in a session. When they
+ * can't, the header still works in PowerShell 7.
+ */
+function cookieSession(header: string): string[] {
+  const cookies = header.split(/;\s*/).filter(Boolean)
+  const pairs = cookies.map((cookie) => CONTAINED_COOKIE.exec(cookie))
+  if (!pairs.length || pairs.includes(null)) return []
+  const longest = Math.max(...cookies.map((cookie) => cookie.length))
+  return [
+    '$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession',
+    // It would forget the first ones otherwise, and refuse longer ones.
+    ...(pairs.length > 20 ? [`$session.Cookies.PerDomainCapacity = ${pairs.length}`] : []),
+    ...(longest > 4096 ? [`$session.Cookies.MaxCookieSize = ${longest}`] : []),
+    ...pairs.map((pair) => {
+      const cookie = `${powerShellQuote(pair![1]!)}, ${powerShellQuote(pair![2]!)}`
+      return `$session.Cookies.Add($uri, (New-Object System.Net.Cookie ${cookie}))`
+    }),
+    '',
+  ]
+}
+
+const POWERSHELL_METHOD = /^(?:GET|HEAD|POST|PUT|DELETE|TRACE|OPTIONS|MERGE|PATCH)$/i
+
 export function toPowerShell(raw: HarEntry): string {
-  const p = partsOf(raw)
-  const headers = Object.entries(headerObject(p)).map(([k, v]) => `    ${psQuote(k)} = ${psQuote(v)}`)
-  const body = p.body ? ` \`\n  -Body ${psQuote(p.body)}` : ''
-  return `$headers = @{\n${headers.join('\n')}\n}\n\n$response = Invoke-WebRequest \`\n  -Uri ${psQuote(p.url)} \`\n  -Method ${p.method} \`\n  -Headers $headers${body}\n\n$response.StatusCode\n$response.Content`
+  const { method, url, headers, body } = partsOf(raw)
+  const isCookie = isNamed('cookie')
+  const session = cookieSession(headers.find(isCookie)?.value ?? '')
+  const rest = Object.entries(headerObject(headers.filter((h) => !session.length || !isCookie(h))))
+  const text = powerShellQuote(body)
+  const args = [
+    // Windows PowerShell would start Internet Explorer to read the response.
+    '-UseBasicParsing',
+    '-Uri $uri',
+    // Only PowerShell 7 can send others.
+    `${POWERSHELL_METHOD.test(method) ? '-Method' : '-CustomMethod'} ${method}`,
+    ...(session.length ? ['-WebSession $session'] : []),
+    ...(rest.length ? ['-Headers $headers'] : []),
+    // Text is sent as Latin-1.
+    ...(body
+      ? [`-Body ${/\P{ASCII}/u.test(body) ? `([System.Text.Encoding]::UTF8.GetBytes(${text}))` : text}`]
+      : []),
+  ]
+  return [
+    `$uri = ${powerShellQuote(url)}`,
+    '',
+    ...session,
+    ...(rest.length
+      ? [
+          '$headers = @{',
+          ...rest.map(([name, value]) => `    ${powerShellQuote(name)} = ${powerShellQuote(value)}`),
+          '}',
+          '',
+        ]
+      : []),
+    ['$response = Invoke-WebRequest', ...args].join(' `\n  '),
+    '',
+    '$response.StatusCode',
+    '$response.Content',
+  ].join('\n')
 }
 
 export function toHttpie(raw: HarEntry): string {
   const p = partsOf(raw)
   const lines = [`http ${p.method} ${shellQuote(p.url)}`]
-  for (const [name, value] of p.headers) lines.push(shellQuote(`${name}:${value}`))
-  if (p.cookie) lines.push(shellQuote(`Cookie:${p.cookie}`))
+  for (const { name, value } of p.headers) lines.push(shellQuote(value ? `${name}:${value}` : `${name};`))
+  if (hasNoType(p)) lines.push(`'Content-Type:'`)
   if (p.body) lines.push(`--raw=${shellQuote(p.body)}`)
   return lines.join(' \\\n  ')
 }
