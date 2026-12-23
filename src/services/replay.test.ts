@@ -146,4 +146,11 @@ describe('why a request from this page fails', () => {
     vi.stubGlobal('location', { protocol })
     expect(likelyCause({ ...request, method, url })).toMatch(cause)
   })
+
+  it('looks no further when there is no network, except on this computer', () => {
+    vi.stubGlobal('location', { protocol: 'https:' })
+    vi.stubGlobal('navigator', { onLine: false })
+    expect(likelyCause({ ...request, url: 'https://x.com/a' })).toMatch(/offline/)
+    expect(likelyCause({ ...request, url: 'http://localhost:3000/a' })).toMatch(/CORS/)
+  })
 })

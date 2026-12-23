@@ -172,7 +172,11 @@ export function FileMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 max-w-[min(40vw,360px)] gap-2 px-2 text-foreground">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 max-w-[min(40vw,360px)] min-w-0 shrink gap-2 px-2 text-foreground"
+        >
           <FileBraces className="text-muted-foreground" />
           <span className="truncate font-medium">{fileName || 'Untitled capture'}</span>
           {isDirty && (

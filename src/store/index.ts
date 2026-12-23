@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { pick } from '@/lib/pick'
+import { createAppSlice } from './app-slice'
 import { createCaptureSlice } from './capture-slice'
 import { createFilterSlice } from './filter-slice'
 import { createLibrarySlice } from './library-slice'
@@ -53,6 +54,7 @@ let loaded = false
 export const useAppStore = create<AppState>()(
   persist(
     (...a) => ({
+      ...createAppSlice(...a),
       ...createCaptureSlice(...a),
       ...createFilterSlice(...a),
       ...createLibrarySlice(...a),

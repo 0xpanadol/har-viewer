@@ -5,9 +5,11 @@ import { useFileDrop } from '@/hooks/use-file-drop'
 import { usePreferenceSync } from '@/hooks/use-preference-sync'
 import { useThemeEffect } from '@/hooks/use-theme'
 import { useUrlHashSync } from '@/hooks/use-url-sync'
-import { openFiles, restoreSession } from '@/services/capture'
+import { openFiles, startSession } from '@/services/capture'
+import { watchInstallation } from '@/services/installation'
 import { trackSessionState } from '@/services/session'
 import { connectStream, disconnectStream, streamConfig } from '@/services/stream'
+import { keepOffline } from '@/services/updates'
 import { useAppStore } from '@/store'
 import { useHasCapture } from '@/store/selectors'
 import { CapturesDialog } from '@/features/captures/captures-dialog'
@@ -39,13 +41,15 @@ export function App() {
   useUrlHashSync(hasCapture && !restoring)
 
   useEffect(trackSessionState, [])
+  useEffect(watchInstallation, [])
+  useEffect(keepOffline, [])
 
   useEffect(() => {
     if (streamConfig()) {
       connectStream()
       return
     }
-    void restoreSession().finally(() => setRestoring(false))
+    void startSession().finally(() => setRestoring(false))
   }, [])
 
   const connectingLive = isLiveEnv && !hasCapture && live?.status === 'connecting'

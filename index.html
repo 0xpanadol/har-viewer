@@ -8,7 +8,12 @@
       content="Fast, private HAR file viewer. Inspect, filter, diff and analyze network captures entirely in your browser."
     />
     <meta name="color-scheme" content="dark light" />
+    <!-- `--panel` in globals.css, for as long as the app hasn't loaded. -->
+    <meta name="theme-color" content="#f9fafb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>HAR Viewer</title>
     <script>
       // Resolve the persisted theme before first paint to avoid a light/dark flash.

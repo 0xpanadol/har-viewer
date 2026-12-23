@@ -79,7 +79,7 @@ async function openTab({
   const capture = await import('./capture')
   const library = await import('./library')
   trackSessionState()
-  await capture.restoreSession()
+  await capture.startSession()
   await settle()
 
   const store = useAppStore.getState

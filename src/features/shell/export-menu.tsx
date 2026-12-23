@@ -28,7 +28,7 @@ export function ExportMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button size="sm" className="gap-1.5">
-          <Download /> <span className="hidden sm:inline">Export</span>
+          <Download /> <span className="max-sm:sr-only">Export</span>
           <ChevronDown className="text-subtle-foreground" />
         </Button>
       </DropdownMenuTrigger>

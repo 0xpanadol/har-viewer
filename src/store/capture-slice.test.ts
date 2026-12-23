@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { harEntry } from '@/har/test-utils'
 import type { HarEntry } from '@/har/types'
+import { createAppSlice } from './app-slice'
 import { createCaptureSlice } from './capture-slice'
 import { createFilterSlice } from './filter-slice'
 import { createLibrarySlice } from './library-slice'
@@ -29,6 +30,7 @@ function createTestStore() {
   return create<AppState>()(
     persist(
       (...a) => ({
+        ...createAppSlice(...a),
         ...createCaptureSlice(...a),
         ...createFilterSlice(...a),
         ...createLibrarySlice(...a),

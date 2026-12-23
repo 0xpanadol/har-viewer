@@ -18,11 +18,13 @@ import {
   Keyboard,
   Link,
   Monitor,
+  MonitorDown,
   Moon,
   NotebookPen,
   PanelLeft,
   Pin,
   Send,
+  RefreshCw,
   Regex,
   RotateCcw,
   Save,
@@ -54,6 +56,8 @@ import {
 } from '@/services/capture'
 import { copyUrls, deleteEntries, deleteSelection } from '@/services/entry-actions'
 import { EXPORT_FORMATS, exportEntries, exportTarget } from '@/services/export'
+import { installApp } from '@/services/installation'
+import { updateApp } from '@/services/updates'
 import { useAppStore, type AppState } from '@/store'
 import {
   selectAnnotations,
@@ -458,6 +462,28 @@ export function buildCommands(state: AppState): CommandGroup[] {
   groups.push({
     heading: 'Help',
     commands: [
+      ...(state.updateReady
+        ? [
+            {
+              id: 'h-update',
+              label: 'Update HAR Viewer',
+              icon: RefreshCw,
+              keywords: ['reload', 'new version'],
+              run: () => void updateApp(),
+            },
+          ]
+        : []),
+      ...(state.canInstall
+        ? [
+            {
+              id: 'h-install',
+              label: 'Install HAR Viewer as an app…',
+              icon: MonitorDown,
+              keywords: ['offline', 'desktop', 'pwa', 'home screen'],
+              run: installApp,
+            },
+          ]
+        : []),
       {
         id: 'h-shortcuts',
         label: 'Keyboard shortcuts',

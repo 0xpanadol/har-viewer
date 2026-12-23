@@ -4,7 +4,7 @@ import { harEntry } from '@/har/test-utils'
 import type { HarLog } from '@/har/types'
 import { useAppStore } from '@/store'
 import { selectIsDirty, selectVisibleEntries } from '@/store/selectors'
-import { closeCapture, mergeFile, openFiles, persistSession } from './capture'
+import { closeCapture, mergeFile, openFiles, persistSession, saveChanges } from './capture'
 import { parseHarFile } from './parser'
 import { removeDeleted, savedAnnotations, savedCaptures, writeSession } from './session'
 import { settle } from './test-utils'
@@ -62,6 +62,19 @@ describe('persistSession', () => {
     await persistSession()
     expect(vi.mocked(writeSession).mock.lastCall?.[0].ids).toEqual([1, 2])
     expect(isDirty()).toBe(false)
+  })
+
+  it('tells whether a reload would bring everything back', async () => {
+    await persistSession()
+    vi.mocked(writeSession).mockClear()
+    expect(await saveChanges()).toBe(true)
+    expect(writeSession).not.toHaveBeenCalled()
+    store().removeEntries([0], null)
+    expect(await saveChanges()).toBe(true)
+    expect(writeSession).toHaveBeenCalledTimes(1)
+    store().removeEntries([1], null)
+    vi.mocked(writeSession).mockRejectedValueOnce(new Error('refused'))
+    expect(await saveChanges()).toBe(false)
   })
 
   it('keeps a deletion made during the write unsaved', async () => {

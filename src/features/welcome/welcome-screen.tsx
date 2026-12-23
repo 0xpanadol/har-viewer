@@ -7,6 +7,8 @@ import { openSample } from '@/services/capture'
 import { connectStream, streamConfig } from '@/services/stream'
 import { openFromPicker } from '../command/commands'
 import { RecentCaptures } from '../captures/recent-captures'
+import { InstallButton } from '../installation/install-button'
+import { UpdateButton } from '../installation/update-button'
 import { ThemeMenu } from '../shell/theme-menu'
 import { CaptureGuide } from './capture-guide'
 
@@ -42,6 +44,8 @@ export function WelcomeScreen() {
           <span className="text-[13px] font-semibold">HAR Viewer</span>
         </div>
         <div className="flex items-center gap-1">
+          <UpdateButton />
+          <InstallButton />
           <ThemeMenu />
           <Button variant="ghost" size="icon-sm" asChild>
             <a href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">

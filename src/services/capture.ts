@@ -8,6 +8,7 @@ import { formatBytes, pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
 import type { SavedCapture } from '@/store/library-slice'
 import { selectAnnotations, selectIsDirty } from '@/store/selectors'
+import { launchedFiles } from './launch'
 import { deleteCaptures, refreshCaptures, removeCaptures } from './library'
 import { parseHarFile } from './parser'
 import * as session from './session'
@@ -84,6 +85,12 @@ export async function persistSession({ notify = false } = {}): Promise<void> {
       duration: 3200,
     })
   }
+}
+
+/** Saves what has changed since the last time. Tells whether a reload would bring all of it back. */
+export async function saveChanges(): Promise<boolean> {
+  if (selectIsDirty(store())) await persistSession()
+  return !selectIsDirty(store())
 }
 
 /* ─── Opening, merging and closing ─── */
@@ -303,7 +310,19 @@ export function deleteOpenCapture(): void {
   })
 }
 
-async function restore(): Promise<void> {
+/** Files that can no longer be read are no reason not to start. */
+async function filesToOpen(): Promise<File[]> {
+  try {
+    return await launchedFiles()
+  } catch (error) {
+    toast.error('Couldn’t open the file', { description: messageOf(error) })
+    return []
+  }
+}
+
+async function start(): Promise<void> {
+  const files = await filesToOpen()
+  if (files.length) return openFiles(files)
   const wanted = takeCaptureFromHash()
   const saved = await session.restoreSession(wanted)
   void refreshCaptures()
@@ -318,7 +337,10 @@ async function restore(): Promise<void> {
   void persistSession()
 }
 
-let restoring: Promise<void> | null = null
+let starting: Promise<void> | null = null
 
-/** Brings back this tab's session, once per page: asking again would find it already taken. */
-export const restoreSession = (): Promise<void> => (restoring ??= restore())
+/**
+ * Opens the files that the app was started with, or else brings back this tab's session. Once per page:
+ * asking again would find it already taken.
+ */
+export const startSession = (): Promise<void> => (starting ??= start())

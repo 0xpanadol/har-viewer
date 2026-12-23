@@ -9,12 +9,19 @@ export function useResolvedTheme(): 'light' | 'dark' {
   return preference
 }
 
-/** Mirrors the resolved theme onto <html> (the inline script in index.html sets it pre-paint). */
+/**
+ * Mirrors the resolved theme onto <html> (the inline script in index.html sets it pre-paint), and onto
+ * the title bar of the installed app.
+ */
 export function useThemeEffect(): void {
   const theme = useResolvedTheme()
   useEffect(() => {
     const root = document.documentElement
     root.dataset.theme = theme
     root.style.colorScheme = theme
+    const color = getComputedStyle(root).getPropertyValue('--panel')
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      meta.setAttribute('content', color)
+    }
   }, [theme])
 }

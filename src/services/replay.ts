@@ -126,6 +126,7 @@ const LOCAL_HOST = /^(?:localhost|.+\.localhost|127\..+|\[::1\])$/
 export function likelyCause({ method, url }: HarRequest): string {
   if (/^(?:CONNECT|TRACE|TRACK)$/i.test(method)) return `Browsers don’t let a page send ${method}.`
   const { protocol, hostname } = new URL(url)
+  if (navigator.onLine === false && !LOCAL_HOST.test(hostname)) return 'This device is offline.'
   if (location.protocol === 'https:' && protocol === 'http:' && !LOCAL_HOST.test(hostname)) {
     return 'This page is on https, and browsers block requests from there to plain http addresses.'
   }

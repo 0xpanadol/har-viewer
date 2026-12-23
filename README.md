@@ -61,6 +61,8 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - Parsing, formatting and coloring run in **Web Workers**, with streaming read progress, so huge files never freeze the UI.
 - Captures (including deletions) are kept in **IndexedDB**, on your device only; filters, pins, notes and layout persist across reloads. A new tab continues where you left off, unless another tab still shows that capture. The 20 captures used last are kept, and all that have notes or pins, until you delete them. When the browser runs out of room, the oldest without notes or pins go first.
 - Light, dark and system themes; works down to phone widths (sidebar and inspector become sheets).
+- **Works offline** after the first visit, all of it: a small service worker keeps the app in the browser. New versions are fetched in the background, only the files that changed, and an **Update** button appears when one is ready. Nothing reloads by itself, and what you have open is still there afterwards.
+- **Installs as an app** from the start page or the command palette in Chrome and Edge, or with _Share → Add to Home Screen_ and _File → Add to Dock_ in Safari. In Chrome and Edge on a computer, `.har` files can then be opened with it by a double click.
 - Validation flags malformed entries without blocking the load.
 
 ## Getting started
@@ -100,7 +102,7 @@ HAR files can contain cookies and tokens — use **Sanitized HAR** export before
 - **Tailwind CSS v4** with a token-based design system (OKLCH, light/dark)
 - **Radix UI** primitives, **cmdk** (command palette), **sonner** (toasts), **lucide** icons
 - **Zustand 5** (sliced store, memoized derived selectors), **TanStack Virtual**, **react-resizable-panels**
-- **idb-keyval** for IndexedDB persistence; self-hosted **Geist** fonts (works offline)
+- **idb-keyval** for IndexedDB persistence; self-hosted **Geist** fonts
 - **Vitest**, **ESLint 10** (typescript-eslint, react-hooks), **Prettier**
 
 ## Project structure
@@ -112,8 +114,11 @@ src/
     export/         compare, initiators, failures, caching, GraphQL, tokens, media, and exporters (HAR, CSV,
                     Postman, snippets). Unit-tested.
   store/            Zustand slices (capture, filters, selection, UI) + memoized selectors
-  services/         Side effects: worker parsing, saved captures (IndexedDB), exports, replay, URL state
+  services/         Side effects: worker parsing, saved captures (IndexedDB), exports, replay, URL state,
+                    installing and updating the app
   workers/          Web Workers that parse HAR files, and format and color code
+  service-worker/   Keeps the app for use without a network. Built last, by `vite/offline.ts`, with a list
+                    of all files and their hashes.
   hooks/            Small reusable hooks (media queries, theme, element size, file drop)
   lib/              Framework-agnostic helpers (numbers and dates, text comparison, downloads, platform)
     code/           Formats, colors, folds and lays out JS, CSS, HTML, XML, GraphQL and JSON.
@@ -129,6 +134,7 @@ src/
     captures/       The list of saved captures, renaming
     inspector/      Request detail panel, tabs and response viewer
     live/           Following a live capture, its status
+    installation/   Buttons to install and update the app
     zoom/           Zooming time charts: gestures, keys, time axis and buttons
     waterfall/ timeline/ overview/ issues/ initiators/ compare/ diff/
     command/ dialogs/ replay/ shortcuts/ entry-actions/ welcome/
@@ -141,7 +147,7 @@ All colors are semantic tokens in `src/styles/globals.css`, defined separately f
 
 ## Live streaming & embedding
 
-HAR Viewer can connect to an external WebSocket stream or delegate actions to an embedding host via page globals (or `VITE_HAR_VIEWER_STREAM` at build time). When neither is set, the app runs 100% offline.
+HAR Viewer can connect to an external WebSocket stream or delegate actions to an embedding host via page globals (or `VITE_HAR_VIEWER_STREAM` at build time). When neither is set, the app runs 100% offline. When either is, it is served by the host alone: no service worker is registered.
 
 ```ts
 window.HAR_VIEWER_STREAM = { url: 'ws://localhost:8080/ws', label: 'mitmproxy' }
