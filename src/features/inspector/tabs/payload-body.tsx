@@ -4,9 +4,10 @@ import { Highlight } from '@/components/highlight'
 import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
 import { TokenList } from '@/components/token-list'
-import { detectLanguage, formBoundary, isBinary, isForm } from '@/har/body'
+import { detectLanguage, isBinary, isForm } from '@/har/body'
 import { decodeHint } from '@/har/decode'
 import { findTokens } from '@/har/jwt'
+import { formBoundary, readParts } from '@/har/multipart'
 import { prepareSource } from '@/har/source'
 import type { Language } from '@/lib/code/scan'
 import { formatBytes } from '@/lib/format'
@@ -34,50 +35,43 @@ function Tokens({ text, sentAt }: { text: string; sentAt: number }) {
 }
 
 function Multipart({ text, boundary, open }: { text: string; boundary: string; open: boolean }) {
-  const parts = text.split(`--${boundary}`).filter((p) => p.trim() && p.trim() !== '--')
+  const parts = readParts(text, boundary)
   return (
     <Section title="Multipart form data" count={parts.length} defaultOpen={open}>
       <ul className="flex flex-col gap-2 px-3">
-        {parts.map((part, i) => {
-          const [head = '', ...rest] = part.split(/\r?\n\r?\n/)
-          const body = rest.join('\n\n').trim()
-          const name = head.match(/name="([^"]*)"/)?.[1]
-          const file = head.match(/filename="([^"]*)"/)?.[1]
-          const type = head.match(/Content-Type:\s*(.+)/i)?.[1]?.trim()
-          return (
-            <li key={i} className="rounded-md border bg-muted/40 p-2.5 font-mono text-xs">
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                {name && (
-                  <span className="text-syntax-key">
-                    <Highlight text={name} />
-                  </span>
-                )}
-                {file && (
-                  <span className="inline-flex items-center gap-1 text-syntax-attr">
-                    <Paperclip className="size-3" />
-                    <Highlight text={file} />
-                  </span>
-                )}
-                {type && <span className="text-subtle-foreground">{type}</span>}
-              </div>
-              {body.length > 4000 ? (
-                <span className="text-subtle-foreground">
-                  Binary or large content · {formatBytes(body.length)}
+        {parts.map(({ name, value, fileName, contentType }, i) => (
+          <li key={i} className="rounded-md border bg-muted/40 p-2.5 font-mono text-xs">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              {name && (
+                <span className="text-syntax-key">
+                  <Highlight text={name} />
                 </span>
-              ) : (
-                <CodeScroller className="max-h-32">
-                  <Code
-                    source={prepareSource({
-                      text: body,
-                      language: detectLanguage(type ?? '', body),
-                      layout: 'formatted',
-                    })}
-                  />
-                </CodeScroller>
               )}
-            </li>
-          )
-        })}
+              {fileName && (
+                <span className="inline-flex items-center gap-1 text-syntax-attr">
+                  <Paperclip className="size-3" />
+                  <Highlight text={fileName} />
+                </span>
+              )}
+              {contentType && <span className="text-subtle-foreground">{contentType}</span>}
+            </div>
+            {value.length > 4000 ? (
+              <span className="text-subtle-foreground">
+                Binary or large content · {formatBytes(value.length)}
+              </span>
+            ) : (
+              <CodeScroller className="max-h-32">
+                <Code
+                  source={prepareSource({
+                    text: value,
+                    language: detectLanguage(contentType ?? '', value),
+                    layout: 'formatted',
+                  })}
+                />
+              </CodeScroller>
+            )}
+          </li>
+        ))}
       </ul>
     </Section>
   )

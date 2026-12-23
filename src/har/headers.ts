@@ -1,16 +1,29 @@
 import type { HarNameValue } from './types'
 
-/** The first header with this name, whatever its case. */
-export function findHeader(headers: readonly HarNameValue[] | undefined, name: string): string | undefined {
+/** Tests for headers with this name, whatever its case. */
+export function isNamed(name: string): (header: HarNameValue) => boolean {
   const lower = name.toLowerCase()
-  return headers?.find((h) => h.name.toLowerCase() === lower)?.value
+  return (header) => header.name.toLowerCase() === lower
 }
+
+/** The first header with this name. */
+export const findHeader = (headers: readonly HarNameValue[] | undefined, name: string): string | undefined =>
+  headers?.find(isNamed(name))?.value
+
+const DERIVED = new Set([
+  'connection',
+  'content-length',
+  'expect',
+  'keep-alive',
+  'proxy-connection',
+  'transfer-encoding',
+])
 
 /** Whether a header follows from the rest of the request, so that whatever sends it writes its own. */
 export function isDerivedHeader({ name, value }: HarNameValue, url: string): boolean {
   const lower = name.toLowerCase()
   if (lower === 'host') return URL.canParse(url) && new URL(url).host === value.toLowerCase()
-  return lower.startsWith(':') || lower === 'content-length' || lower === 'connection'
+  return lower.startsWith(':') || DERIVED.has(lower)
 }
 
 /** https://fetch.spec.whatwg.org/#forbidden-request-header, and User-Agent, which Chrome ignores. */

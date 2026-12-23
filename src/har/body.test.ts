@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   comparableSources,
   detectLanguage,
-  formBoundary,
   isBinary,
   isSvg,
   requestBodyText,
@@ -80,12 +79,11 @@ describe('requestBodyText', () => {
     expect(sent({ mimeType: 'text/plain', text: 'hi' }, 2)).toBe('hi')
   })
 
-  it('lists the fields of a form that was captured without its text', () => {
-    const params = [
-      { name: 'a', value: '1' },
-      { name: 'photo', value: '', fileName: 'me.png' },
-    ]
-    expect(sent({ mimeType: 'multipart/form-data', params })).toBe('a=1\nphoto=me.png')
+  it('is the same for a form whether its text or its fields were captured', () => {
+    const type = 'multipart/form-data; boundary='
+    const params = [{ name: 'a', value: '1' }]
+    const text = '--x\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n--x--\r\n'
+    expect(sent({ mimeType: 'multipart/form-data', params })).toBe(sent({ mimeType: `${type}x`, text }))
   })
 
   it('takes out the random boundary between the parts of a form', () => {
@@ -95,16 +93,6 @@ describe('requestBodyText', () => {
         text: `--${boundary}\r\nx\r\n--${boundary}--`,
       })
     expect(upload('----WebKitFormBoundaryA1')).toBe(upload('----WebKitFormBoundaryZ9'))
-  })
-})
-
-describe('formBoundary', () => {
-  it('finds it with and without quotes, only for forms in parts', () => {
-    expect(formBoundary('multipart/form-data; boundary=----abc')).toBe('----abc')
-    expect(formBoundary('Multipart/Related; type="text/xml"; boundary="a b"; start=x')).toBe('a b')
-    expect(formBoundary('multipart/form-data; charset=utf-8; boundary="abc"')).toBe('abc')
-    expect(formBoundary('text/plain; boundary=abc')).toBeUndefined()
-    expect(formBoundary('')).toBeUndefined()
   })
 })
 

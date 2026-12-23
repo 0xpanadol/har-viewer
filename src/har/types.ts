@@ -124,7 +124,13 @@ export interface HarCookie {
 export interface HarPostData {
   mimeType: string
   text?: string
-  params?: Array<HarNameValue & { fileName?: string; contentType?: string }>
+  params?: HarParam[]
+}
+
+/** A field of a form. */
+export interface HarParam extends HarNameValue {
+  fileName?: string
+  contentType?: string
 }
 
 export interface HarContent {

@@ -1,7 +1,8 @@
 import { readGraphQl } from '@/lib/code/graphql-lexer'
-import { formBoundary, isForm } from './body'
+import { isForm } from './body'
 import { responseText } from './decode'
 import { formatJson, parseJson, type JsonNode } from './json'
+import { isMultipart } from './multipart'
 import type { HarEntry, HarPostData } from './types'
 
 export type OperationType = 'query' | 'mutation' | 'subscription'
@@ -155,7 +156,7 @@ const CLUE = /query|operationName|variables/
 
 function requestsInBody(postData: HarPostData, url: string): GraphQlRequest[] {
   const { text = '', mimeType = '', params = [] } = postData
-  if (formBoundary(mimeType)) return requestsInJson(partOf(postData, 'operations'), url)
+  if (isMultipart(mimeType)) return requestsInJson(partOf(postData, 'operations'), url)
   if (isForm(mimeType)) {
     const form = text ? new URLSearchParams(text) : new URLSearchParams(params.map((p) => [p.name, p.value]))
     const request = readRequest(formFields(form), url)

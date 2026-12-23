@@ -1,7 +1,8 @@
-import { detectLanguage, isForm } from './body'
-import { findHeader, isDerivedHeader, isSetByBrowser } from './headers'
+import { detectLanguage } from './body'
+import { findHeader, isNamed, isSetByBrowser } from './headers'
 import { formatJson, parseJson } from './json'
-import { fieldsOf, formatQuery, isBlank, parseQuery, queryOf, type Field } from './query'
+import { fieldsOf, isBlank, parseQuery, queryOf, type Field } from './query'
+import { sentBody, sentRequest } from './sent-request'
 import type { HarCookie, HarNameValue, HarRequest } from './types'
 
 /** A request being edited. */
@@ -23,35 +24,23 @@ export const isReadOnly = (method: string) => /^(?:GET|HEAD|OPTIONS)$/i.test(met
 
 const asField = ({ name, value }: HarNameValue): Field => ({ name, value, enabled: true })
 
-function capturedBody({ postData }: HarRequest): string {
-  if (postData?.text) return postData.text
-  return isForm(postData?.mimeType ?? '') ? formatQuery((postData?.params ?? []).map(asField)) : ''
-}
-
 /** JSON spread over lines, everything else as it is. */
 export function layOut(text: string, mimeType: string): string {
   const json = detectLanguage(mimeType, text) === 'json' ? parseJson(text) : undefined
   return json ? formatJson(json) : text
 }
 
-/** What there is to edit about a captured request. A malformed capture can lack all of it. */
+/** What there is to edit about a captured request. */
 export function toDraft(request: HarRequest | undefined): RequestDraft {
-  const { method = 'GET', url = '', headers = [], cookies = [], postData } = request ?? {}
-  const all = headers.filter((h) => !isDerivedHeader(h, url)).map(asField)
-  if (cookies.length && findHeader(headers, 'cookie') === undefined) {
-    const value = cookies.map((c) => `${c.name}=${c.value}`).join('; ')
-    all.push(asField({ name: 'Cookie', value }))
-  }
-  if (postData?.mimeType && findHeader(headers, 'content-type') === undefined) {
-    all.push(asField({ name: 'Content-Type', value: postData.mimeType }))
-  }
+  const { method, url, headers, body } = sentRequest(request)
+  const all = headers.map(asField)
   return {
-    method: method || 'GET',
+    method,
     url,
     query: parseQuery(queryOf(url)),
     headers: all.filter((h) => !isSetByBrowser(h.name)),
     browserHeaders: all.filter((h) => isSetByBrowser(h.name)),
-    body: request ? layOut(capturedBody(request), postData?.mimeType ?? '') : '',
+    body: layOut(body, findHeader(headers, 'content-type') ?? ''),
     form: [],
   }
 }
@@ -66,11 +55,14 @@ const sentHeaders = ({ headers, browserHeaders }: RequestDraft): HarNameValue[] 
 
 export const contentType = (draft: RequestDraft) => findHeader(sentHeaders(draft), 'content-type') ?? ''
 
+/** A name can still be being typed. */
+const isContentType = ({ name, value }: Field) => isNamed('content-type')({ name: name.trim(), value })
+
 /** Changes the content type where it is, or adds it. An empty one is no content type. */
 export function withContentType(draft: RequestDraft, value: string): RequestDraft {
-  const others = draft.headers.filter((h) => h.name.trim().toLowerCase() !== 'content-type')
+  const others = draft.headers.filter((h) => !isContentType(h))
   if (!value) return { ...draft, headers: others }
-  const at = draft.headers.findIndex((h) => h.name.trim().toLowerCase() === 'content-type')
+  const at = draft.headers.findIndex(isContentType)
   const name = draft.headers[at]?.name ?? 'Content-Type'
   return { ...draft, headers: others.toSpliced(at < 0 ? others.length : at, 0, asField({ name, value })) }
 }
@@ -97,7 +89,7 @@ function cookiesOf(headers: readonly HarNameValue[]): HarCookie[] {
 export function toRequest(draft: RequestDraft, captured: HarRequest | undefined): HarRequest {
   const headers = sentHeaders(draft)
   const untouched = captured && draft.body === toDraft(captured).body
-  const text = untouched ? capturedBody(captured) : draft.body
+  const text = untouched ? sentBody(captured).text : draft.body
   return {
     method: draft.method,
     url: draft.url.trim(),

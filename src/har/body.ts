@@ -1,5 +1,7 @@
 import type { Language } from '@/lib/code/scan'
 import { responseText } from './decode'
+import { formBoundary } from './multipart'
+import { sentBody } from './sent-request'
 import { needsFormatting, type SourceRequest } from './source'
 import type { Entry } from './types'
 
@@ -50,17 +52,11 @@ export function detectLanguage(mimeType: string, text: string, url = ''): Langua
 }
 
 export const responseMime = (e: Entry) => e.raw.response?.content?.mimeType ?? ''
-export const requestMime = (e: Entry) => e.raw.request?.postData?.mimeType ?? ''
+export const requestMime = (e: Entry) => sentBody(e.raw.request).mimeType
 
 /** Whether text is a picture as well. */
 export const isSvg = (mimeType: string, text: string) =>
   /svg/i.test(mimeType) || /^\s*(?:<(?:\?xml|!--|!doctype svg)[^>]*>\s*)*<svg[\s>]/i.test(text)
-
-/** What the parts of a form are separated by, or undefined when it doesn't have any. */
-export function formBoundary(mimeType: string): string | undefined {
-  const match = /^\s*multipart\/.*?;\s*boundary=(?:"([^"]+)"|([^\s;]+))/i.exec(mimeType)
-  return match?.[1] ?? match?.[2]
-}
 
 /** Whether text is really something else, such as a font, that was decoded as if it were text. */
 export function isBinary(text: string): boolean {
@@ -82,14 +78,11 @@ export function responseBodyText(e: Entry): string | undefined {
 
 /** What was sent as the request body: '' for nothing, undefined when the capture leaves it out. */
 export function requestBodyText({ raw: { request } }: Entry): string | undefined {
-  const { text, params, mimeType = '' } = request?.postData ?? {}
-  if (text) {
-    // The boundary between the parts of a form is random and says nothing about its content.
-    const boundary = formBoundary(mimeType)
-    return boundary ? text.replaceAll(boundary, 'boundary') : text
-  }
-  if (params?.length) return params.map((p) => `${p.name}=${p.fileName ?? p.value}`).join('\n')
-  return (request?.bodySize ?? 0) > 0 ? undefined : ''
+  const { text, mimeType } = sentBody(request)
+  if (!text) return (request?.bodySize ?? 0) > 0 ? undefined : ''
+  // The boundary between the parts of a form is random and says nothing about its content.
+  const boundary = formBoundary(mimeType)
+  return boundary ? text.replaceAll(boundary, 'boundary') : text
 }
 
 export const isForm = (mimeType: string) => /x-www-form-urlencoded/i.test(mimeType)

@@ -5,13 +5,15 @@ import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { decodeHint } from '@/har/decode'
 import { graphQlRequests } from '@/har/graphql'
+import { sentBody } from '@/har/sent-request'
 import type { Entry } from '@/har/types'
 import { formatBytes } from '@/lib/format'
 import { GraphQlSections } from './graphql-sections'
 import { PayloadBody } from './payload-body'
 
 export function PayloadTab({ entry }: { entry: Entry }) {
-  const { text = '', params = [], mimeType = '' } = entry.raw.request?.postData ?? {}
+  const { text = '', params = [] } = entry.raw.request?.postData ?? {}
+  const { mimeType } = sentBody(entry.raw.request)
   const hasBody = Boolean(text || params.length)
   const operations = entry.operation ? graphQlRequests(entry.raw) : []
   if (!hasBody && !operations.length) {
@@ -31,15 +33,15 @@ export function PayloadTab({ entry }: { entry: Entry }) {
       <div className="flex items-center gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
         {hasBody ? (
           <Badge tone="outline" size="md" className="font-mono">
-            {mimeType || 'unknown type'}
+            {mimeType.replace(/;\s*boundary=[^;]*/i, '') || 'unknown type'}
           </Badge>
         ) : (
           'Sent in the address, without a body'
         )}
-        {text && <span className="tabular">{formatBytes(text.length)}</span>}
+        {text && <span className="tabular">{formatBytes(new Blob([text]).size)}</span>}
       </div>
       <GraphQlSections requests={operations} />
-      {params.length > 0 && (
+      {!text && params.length > 0 && (
         <Section title="Form fields" count={params.length} defaultOpen={open}>
           <KeyValueList
             items={params.map((p) => ({
