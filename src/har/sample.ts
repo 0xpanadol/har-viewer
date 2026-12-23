@@ -238,6 +238,34 @@ function specs(): Spec[] {
       initiator: `${CDN}/assets/app.7d1e.js`,
     },
     {
+      method: 'POST',
+      url: `${API}/v2/graphql`,
+      mime: 'application/json',
+      size: 178,
+      at: 4300,
+      wait: 164,
+      body: json({
+        data: { addToCart: null },
+        errors: [
+          {
+            message: 'Rain Shell is out of stock',
+            path: ['addToCart'],
+            extensions: { code: 'OUT_OF_STOCK' },
+          },
+        ],
+      }),
+      request: {
+        mime: 'application/json',
+        text: json({
+          operationName: 'AddToCart',
+          query:
+            'mutation AddToCart($input: AddToCartInput!) {\n  addToCart(input: $input) {\n    cart { id subtotal { amount currency } }\n  }\n}',
+          variables: { input: { productId: PRODUCTS[3]!.id, quantity: 1 } },
+        }),
+      },
+      initiator: `${CDN}/assets/app.7d1e.js`,
+    },
+    {
       url: `${CDN}/assets/legacy-carousel.js`,
       status: 404,
       mime: 'text/html',

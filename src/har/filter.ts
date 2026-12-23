@@ -1,6 +1,7 @@
 import { hasMark, NO_MARKS, type Mark, type Marks } from './annotations'
 import { CACHE_LABELS } from './cache'
 import { FACET_KINDS, FACET_VALUES, type FacetKind } from './facets'
+import { operationText } from './graphql'
 import { initiatorLabel } from './initiators'
 import { PRIORITIES } from './priority'
 import { protocolLabel } from './protocol'
@@ -59,6 +60,7 @@ export const EMPTY_CRITERIA: FilterCriteria = {
   types: [],
   domains: [],
   urls: [],
+  operations: [],
   hidden: {},
   marks: [],
   minTime: null,
@@ -101,7 +103,15 @@ const joinPairs = (pairs: { name: string; value: string }[] | undefined) =>
 
 /** What the list says about a request, apart from its headers and bodies. */
 export const summaryText = (e: Entry): string =>
-  `${e.method} ${e.url} ${e.status} ${e.statusText} ${e.error} ${e.type}`
+  [
+    e.method,
+    e.url,
+    ...(e.operation ? [operationText(e.operation)] : []),
+    e.status,
+    e.statusText,
+    e.error,
+    e.type,
+  ].join(' ')
 
 const haystackCache = new WeakMap<Entry, Partial<Record<SearchScope, string>>>()
 
@@ -181,7 +191,8 @@ const CACHES = Object.keys(CACHE_LABELS)
 /** What to sort by, or null when a request has nothing there. */
 const SORT_KEYS: Record<SortColumn, (e: Entry) => string | number | null> = {
   method: (e) => e.method,
-  url: (e) => e.url,
+  // Every GraphQL request has the same address.
+  url: (e) => `${e.url} ${e.operation?.name ?? ''}`,
   status: (e) => e.status,
   error: (e) => e.error || null,
   type: (e) => e.type,

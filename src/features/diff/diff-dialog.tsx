@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowLeftRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { MethodLabel, StatusCode, UrlText } from '@/components/http-labels'
+import { MethodLabel, RequestName, StatusCode } from '@/components/http-labels'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -63,8 +63,8 @@ function Side({ letter, name, entry, timeDelta = 0, sizeDelta = 0 }: SideProps) 
           <Delta value={sizeDelta} format={formatBytes} moreClassName="text-warning" />
         </span>
       </div>
-      <span className="flex min-w-0" title={entry.url}>
-        <UrlText host={entry.host} path={entry.path} />
+      <span className="flex min-w-0 text-xs" title={entry.url}>
+        <RequestName entry={entry} />
       </span>
     </div>
   )

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Card, Meter, PhaseLegend } from '@/components/charts'
-import { MethodLabel, StatusCode } from '@/components/http-labels'
+import { MethodLabel, RequestName, StatusCode } from '@/components/http-labels'
 import type { PerformanceProfile } from '@/har/metrics'
 import type { Entry } from '@/har/types'
 import { cn } from '@/lib/cn'
@@ -150,9 +150,8 @@ export function TopRequestsCard({
               className="grid w-full grid-cols-[52px_1fr_auto] items-center gap-3 px-4 py-1.5 text-left text-xs outline-none hover:bg-muted/60 focus-visible:bg-muted"
             >
               <MethodLabel method={e.method} />
-              <span className="truncate font-mono" title={e.url}>
-                <span className="text-subtle-foreground">{e.host}</span>
-                {e.path}
+              <span className="flex min-w-0" title={e.url}>
+                <RequestName entry={e} />
               </span>
               <span className="flex items-center gap-3">
                 <StatusCode status={e.status} />

@@ -11,7 +11,7 @@ import {
   sortEntries,
   type FilterCriteria,
 } from '@/har/filter'
-import { detectIssues, duplicateKey, issueCount } from '@/har/issues'
+import { detectIssues, duplicateGroups, issueCount } from '@/har/issues'
 import { isRequest, listByPage, pagesOf, rangeOfPages, type ListRow, type Page } from '@/har/pages'
 import type { CaptureRange, Entry, ValidationIssue } from '@/har/types'
 import { validateHar } from '@/har/validate'
@@ -140,17 +140,12 @@ export const selectCaptureInfo = (s: AppState): CaptureInfo => ({
   ...selectAnnotations(s),
 })
 
-const duplicates = memoizeOne((entries: Entry[]) => {
-  const seen = new Set<string>()
-  const repeated = new Set<string>()
-  for (const e of entries) {
-    const key = duplicateKey(e)
-    if (seen.has(key)) repeated.add(key)
-    seen.add(key)
-  }
-  return repeated
-})
-export const selectDuplicateKeys = (s: AppState) => duplicates(s.entries)
+const duplicates = memoizeOne(
+  (entries: Entry[]): ReadonlySet<number> =>
+    new Set(duplicateGroups(entries).flatMap((group) => group.map((e) => e.id))),
+)
+/** The ids of the requests that were sent more than once. */
+export const selectDuplicates = (s: AppState) => duplicates(s.entries)
 
 const facets = memoizeOne(computeFacets)
 export const selectFacets = (s: AppState) => facets(s.entries)

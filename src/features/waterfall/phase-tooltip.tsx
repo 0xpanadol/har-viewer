@@ -1,4 +1,4 @@
-import { StatusCode } from '@/components/http-labels'
+import { OperationName, StatusCode } from '@/components/http-labels'
 import { phaseSegments } from '@/har/timings'
 import type { Entry } from '@/har/types'
 import { cn } from '@/lib/cn'
@@ -27,7 +27,8 @@ export function PhaseTooltip({
     >
       <p className="mb-2 line-clamp-2 font-mono break-all">
         <span className="text-subtle-foreground">{entry.host}</span>
-        {entry.path}
+        {entry.operation ? entry.path.split('?')[0] : entry.path}
+        {entry.operation && <OperationName operation={entry.operation} className="block" />}
       </p>
       <div className="mb-2 flex items-center gap-3 text-muted-foreground">
         <StatusCode status={entry.status} />

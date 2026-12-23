@@ -94,6 +94,12 @@ describe('buildHarDocument', () => {
 })
 
 describe('toPostmanCollection', () => {
+  it('names GraphQL requests after what they ask for', () => {
+    const entries = [harEntry({ requestBody: '{"query":"mutation Add { a }"}' }), harEntry()]
+    const { item } = JSON.parse(toPostmanCollection(entries, 'x')) as { item: Array<{ name: string }> }
+    expect(item.map(({ name }) => name)).toEqual(['mutation Add', 'GET /'])
+  })
+
   it('describes a request with its note', () => {
     const entries = [harEntry({ extra: { comment: 'slow' } }), harEntry()]
     const { item } = JSON.parse(toPostmanCollection(entries, 'x')) as { item: Array<{ request: object }> }
@@ -106,6 +112,16 @@ describe('tabular exports', () => {
   it('escapes CSV cells', () => {
     const csv = toCsv([entry(0, { url: 'https://x.com/a,"b"' })])
     expect(csv.split('\n')[1]).toContain('"https://x.com/a,""b"""')
+  })
+
+  it('has a column for GraphQL operations when there are any', () => {
+    const ask = entry(1, { requestBody: '{"query":"mutation Add { a }"}' })
+    const cells = (entries: Entry[]) =>
+      toCsv(entries)
+        .split('\n')
+        .map((line) => line.split(',')[3])
+    expect(cells([entry(0), ask])).toEqual(['GraphQL', '', 'mutation Add'])
+    expect(cells([entry(0)])).toEqual(['Domain', 'example.com'])
   })
 
   it('says which page a request belongs to when there are several', () => {

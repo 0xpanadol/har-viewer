@@ -158,6 +158,26 @@ describe('detectIssues', () => {
     expect(byId(checks, 'interrupted').items.map((item) => item.entries[0]!.id)).toEqual([1])
   })
 
+  it('tells GraphQL errors apart from responses that broke off', () => {
+    const answer = { requestBody: '{"query":"{ a }"}', responseBody: '{"errors":[{"message":"No a"}]}' }
+    const checks = detectIssues([
+      entry(0, answer),
+      entry(1, { ...answer, error: 'net::ERR_ABORTED' }),
+      entry(2, { ...answer, status: 400 }),
+      entry(3, { responseBody: answer.responseBody }),
+    ])
+    const found = (id: string) => byId(checks, id).items.map((item) => [item.entries[0]!.id, item.metric])
+    expect(found('graphql')).toEqual([[0, 'No a']])
+    expect(found('interrupted')).toEqual([[1, 'ERR_ABORTED']])
+    expect(found('errors')).toEqual([[2, 'No a']])
+  })
+
+  it('takes requests with another body for different ones', () => {
+    const post = (id: number, requestBody: string) => entry(id, { method: 'POST', requestBody })
+    const checks = detectIssues([post(0, '{"a":1}'), post(1, '{"a":2}'), post(2, '{"a":1}')])
+    expect(byId(checks, 'duplicates').items.map((item) => item.entries.map((e) => e.id))).toEqual([[0, 2]])
+  })
+
   it('looks at every page by itself for duplicates and render-blocking resources', () => {
     const load = (page: string, from: number) => [
       entry(from, { page, url: 'https://x.com/app.js', mime: 'text/javascript', time: 300, start: from }),
@@ -227,6 +247,17 @@ describe('compare', () => {
     ).changed
     expect(change).toMatchObject({ timeDelta: 8950, calls: { before: 3, after: 3, changed: 2 } })
     expect(change!.pairs.map(([, after]) => after.id)).toEqual([1, 2])
+  })
+
+  it('tells GraphQL operations apart', () => {
+    const ask = (name: string, time: number) => ({ requestBody: `{"query":"query ${name} { a }"}`, time })
+    const diff = diffCaptures(
+      calls(ask('A', 100), ask('B', 100), ask('Gone', 100)),
+      calls(ask('B', 900), ask('A', 100), ask('New', 100)),
+    )
+    expect(diff.changed.map((c) => c.pairs[0][1].operation?.name)).toEqual(['B'])
+    expect(diff.added.map((e) => e.operation?.name)).toEqual(['New'])
+    expect(diff.removed.map((e) => e.operation?.name)).toEqual(['Gone'])
   })
 
   it('reports an endpoint that is called more or less often', () => {

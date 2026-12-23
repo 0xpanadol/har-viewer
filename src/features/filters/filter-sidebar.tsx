@@ -113,6 +113,21 @@ export function FilterSidebar({ className }: { className?: string }) {
           <FacetList options={facets.types} {...listProps('types')} limit={8} />
         </FacetSection>
 
+        {facets.operations.length > 0 && (
+          <FacetSection {...sectionProps('operations')}>
+            <FacetList
+              options={facets.operations}
+              {...listProps('operations')}
+              limit={8}
+              renderLabel={(o) => (
+                <span className="font-mono" title={o.value}>
+                  {o.value}
+                </span>
+              )}
+            />
+          </FacetSection>
+        )}
+
         <FacetSection {...sectionProps('domains')}>
           <FacetList
             options={facets.domains}

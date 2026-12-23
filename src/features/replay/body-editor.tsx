@@ -4,7 +4,7 @@ import { Select } from '@/components/ui/select'
 import { SegmentedControl, SegmentedItem } from '@/components/ui/tabs'
 import { isBinary, isForm, requestBodyText } from '@/har/body'
 import { contentType, formFields, layOut, withContentType } from '@/har/draft'
-import { graphQlBody, withGraphQlQuery } from '@/har/graphql'
+import { queryIn, withQueryIn } from '@/har/graphql'
 import { jsonError, parseJson } from '@/har/json'
 import { formatQuery } from '@/har/query'
 import type { Entry } from '@/har/types'
@@ -71,8 +71,9 @@ export function BodyEditor({ entry, replay, asText, onAsTextChange }: BodyEditor
   const mime = type.split(';')[0]!.trim().toLowerCase()
   const laidOut = layOut(draft.body, type)
   const json = parseJson(draft.body)
-  const graphQl = graphQlBody(json)
-  const part = isForm(type) ? 'Fields' : graphQl ? 'Query' : null
+  // Goes by what was captured, because the query needn't be a valid one while it is edited.
+  const query = entry.operation ? queryIn(json) : null
+  const part = isForm(type) ? 'Fields' : query === null ? null : 'Query'
   const warnings = warningsFor(entry, replay)
 
   return (
@@ -99,7 +100,7 @@ export function BodyEditor({ entry, replay, asText, onAsTextChange }: BodyEditor
             aria-label="Edit the body as"
           >
             <SegmentedItem value="part">{part}</SegmentedItem>
-            <SegmentedItem value="text">{graphQl ? 'JSON' : 'Text'}</SegmentedItem>
+            <SegmentedItem value="text">{part === 'Query' ? 'JSON' : 'Text'}</SegmentedItem>
           </SegmentedControl>
         )}
         {laidOut !== draft.body && (!part || asText) && (
@@ -118,11 +119,11 @@ export function BodyEditor({ entry, replay, asText, onAsTextChange }: BodyEditor
             onChange={(form) => edit({ form, body: formatQuery(form) })}
           />
         </div>
-      ) : json && graphQl && !asText ? (
+      ) : json && query !== null && !asText ? (
         <Text
           label="GraphQL query"
-          value={graphQl.query}
-          onChange={(query) => edit({ body: withGraphQlQuery(json, query) })}
+          value={query}
+          onChange={(value) => edit({ body: withQueryIn(json, value) })}
         />
       ) : (
         <Text label="Body" value={draft.body} onChange={(body) => edit({ body })} />

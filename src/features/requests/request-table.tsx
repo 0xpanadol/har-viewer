@@ -3,14 +3,13 @@ import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 're
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { EmptyState } from '@/components/ui/empty-state'
-import { duplicateKey } from '@/har/issues'
 import { isHeading } from '@/har/pages'
 import { bestTabForMatch, cachedMatchLocations } from '@/har/search'
 import type { Entry } from '@/har/types'
 import { useAppStore } from '@/store'
 import {
   selectCheckedSet,
-  selectDuplicateKeys,
+  selectDuplicates,
   selectEntryMap,
   selectIsGrouped,
   selectListedEntries,
@@ -50,7 +49,7 @@ export function RequestTable({ layout, headerRef }: RequestTableProps) {
   const checked = useAppStore(selectCheckedSet)
   const pinned = useAppStore(selectPinnedSet)
   const notes = useAppStore((s) => s.notes)
-  const duplicates = useAppStore(selectDuplicateKeys)
+  const duplicates = useAppStore(selectDuplicates)
   const urlPreviews = useAppStore((s) => s.urlPreviews)
   const query = useAppStore((s) => s.query)
   const useRegex = useAppStore((s) => s.useRegex)
@@ -191,7 +190,7 @@ export function RequestTable({ layout, headerRef }: RequestTableProps) {
                       selected={entry.id === selectedId}
                       checked={checked.has(entry.id)}
                       pinned={pinned.has(entry.id)}
-                      duplicate={duplicates.has(duplicateKey(entry))}
+                      duplicate={duplicates.has(entry.id)}
                       note={notes[entry.id]?.text}
                       preview={urlPreviews}
                       locations={cachedMatchLocations(entry, query, useRegex)}

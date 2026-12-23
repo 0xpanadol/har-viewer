@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countValues, FACET_VALUES } from './facets'
+import { computeFacets, countValues, FACET_VALUES } from './facets'
 import {
   applyTimeWindow,
   compileMatcher,
@@ -86,6 +86,21 @@ describe('filterEntries', () => {
     expect(ids({ hidden: { domains: ['cdn.b.com'], statuses: ['4xx'] } })).toEqual([0, 3])
     expect(ids({ methods: ['GET'], hidden: { methods: ['POST'], kinds: ['js'] } })).toEqual([0, 3])
     expect(ids({ domains: ['a.com'], hidden: { domains: ['a.com'] } })).toEqual([])
+  })
+
+  it('finds and filters GraphQL operations by name', () => {
+    const ask = (id: number, query: string) => entry(id, { requestBody: JSON.stringify({ query }) })
+    const mixed = [entry(0), ask(1, 'query Cart { a }'), ask(2, 'mutation AddToCart { a }')]
+    const ids = (c: Partial<FilterCriteria>) =>
+      filterEntries(mixed, { ...EMPTY_CRITERIA, ...c }).map((e) => e.id)
+    expect(ids({ query: 'mutation add' })).toEqual([2])
+    expect(ids({ operations: ['Cart'] })).toEqual([1])
+    expect(ids({ hidden: { operations: ['Cart'] } })).toEqual([0, 2])
+    expect(computeFacets(mixed).operations).toEqual([
+      { value: 'AddToCart', count: 1 },
+      { value: 'Cart', count: 1 },
+    ])
+    expect(sortEntries(mixed, { column: 'url', direction: 'asc' }).map((e) => e.id)).toEqual([0, 2, 1])
   })
 
   it('takes a URL to be the same whatever its query', () => {

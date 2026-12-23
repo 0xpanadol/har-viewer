@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MethodLabel, StatusCode } from '@/components/http-labels'
+import { MethodLabel, RequestName, StatusCode } from '@/components/http-labels'
 import {
   Command,
   CommandEmpty,
@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Kbd, KbdCombo } from '@/components/ui/kbd'
+import { operationText } from '@/har/graphql'
 import type { Entry } from '@/har/types'
 import { useSavedCaptures } from '@/hooks/use-saved-captures'
 import { useAppStore } from '@/store'
@@ -25,11 +26,13 @@ function paletteFilter(value: string, search: string, keywords: string[] = []): 
   return 1 - Math.min(haystack.indexOf(words[0] ?? ''), 100) / 200
 }
 
+const requestText = ({ url, operation }: Entry) => (operation ? `${url} ${operationText(operation)}` : url)
+
 function findRequests(entries: readonly Entry[], search: string): Entry[] {
   const needle = search.toLowerCase()
   const out: Entry[] = []
   for (const e of entries) {
-    if (e.url.toLowerCase().includes(needle)) out.push(e)
+    if (requestText(e).toLowerCase().includes(needle)) out.push(e)
     if (out.length === REQUEST_RESULTS) break
   }
   return out
@@ -81,14 +84,11 @@ function PaletteBody() {
             {requests.map((entry) => (
               <CommandItem
                 key={entry.id}
-                value={`request ${entry.id} ${entry.url}`}
+                value={`request ${entry.id} ${requestText(entry)}`}
                 onSelect={() => run(() => state.inspect(entry.id))}
               >
                 <MethodLabel method={entry.method} className="w-12 shrink-0" />
-                <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                  <span className="text-subtle-foreground">{entry.host}</span>
-                  {entry.path}
-                </span>
+                <RequestName entry={entry} className="flex-1 text-xs" />
                 <StatusCode status={entry.status} pending={entry.pending} />
               </CommandItem>
             ))}

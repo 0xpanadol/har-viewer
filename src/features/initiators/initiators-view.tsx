@@ -1,6 +1,6 @@
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, ListTree } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
-import { MethodLabel } from '@/components/http-labels'
+import { MethodLabel, RequestName } from '@/components/http-labels'
 import { STATUS_DOT } from '@/components/status-colors'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -53,9 +53,8 @@ function TreeNode({ node, depth, collapsed, onToggle, selectedId }: NodeProps) {
         </button>
         <span className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[entryStatusGroup(entry)])} />
         <MethodLabel method={entry.method} className="w-12 shrink-0 text-2xs" />
-        <span className="min-w-0 flex-1 truncate font-mono" title={entry.url}>
-          <span className="text-subtle-foreground">{entry.host}</span>
-          {entry.path}
+        <span className="flex min-w-0 flex-1" title={entry.url}>
+          <RequestName entry={entry} />
         </span>
         {hasChildren && (
           <span className="rounded bg-muted px-1.5 text-2xs text-muted-foreground tabular">{node.size}</span>

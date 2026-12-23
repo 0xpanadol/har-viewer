@@ -1,14 +1,17 @@
-import { Copy, ExternalLink, NotebookPen } from 'lucide-react'
-import { UrlText } from '@/components/http-labels'
+import { CircleAlert, Copy, ExternalLink, NotebookPen } from 'lucide-react'
+import { RequestName } from '@/components/http-labels'
 import { LoadMarkers } from '@/components/load-markers'
 import { Button } from '@/components/ui/button'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/popover'
 import { Tooltip } from '@/components/ui/tooltip'
+import { graphQlRequests } from '@/har/graphql'
+import { formatJson } from '@/har/json'
 import type { Page } from '@/har/pages'
 import type { MatchLocations } from '@/har/search'
 import { phaseSegments } from '@/har/timings'
 import type { CaptureRange, Entry } from '@/har/types'
 import { copyText } from '@/lib/clipboard'
+import { cn } from '@/lib/cn'
 import { formatDuration } from '@/lib/format'
 
 const MATCH_BADGES: ReadonlyArray<[keyof MatchLocations, string, string]> = [
@@ -45,25 +48,40 @@ function decodeSafe(value: string) {
   }
 }
 
-function UrlPreview({ entry }: { entry: Entry }) {
-  let params: Array<[string, string]> = []
-  try {
-    params = [...new URL(entry.url).searchParams]
-  } catch {
-    /* non-URL request line */
+/** The variables of a GraphQL request, or else the query parameters. */
+function paramsOf(entry: Entry): Array<[string, string]> {
+  if (entry.operation) {
+    return graphQlRequests(entry.raw).flatMap(({ variables }) =>
+      variables?.type === 'object'
+        ? variables.members.map(({ key, value }): [string, string] => [key, formatJson(value, 0)])
+        : [],
+    )
   }
+  return URL.canParse(entry.url)
+    ? Array.from(new URL(entry.url).searchParams, ([key, value]) => [decodeSafe(key), decodeSafe(value)])
+    : []
+}
+
+function UrlPreview({ entry }: { entry: Entry }) {
+  const { operation } = entry
+  const params = paramsOf(entry)
   return (
     <div className="flex flex-col gap-2.5">
       <p className="font-mono text-xs break-all">
         <span className="text-subtle-foreground">{entry.host}</span>
         {entry.path.split('?')[0]}
+        {operation && (
+          <span className="mt-1 block font-medium">
+            <span className="font-normal text-muted-foreground">{operation.type}</span> {operation.name}
+          </span>
+        )}
       </p>
       {params.length > 0 && (
         <dl className="grid max-h-48 grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 overflow-y-auto rounded-md bg-muted/60 p-2 font-mono text-xs">
           {params.slice(0, 30).map(([key, value], i) => (
             <div key={i} className="contents">
-              <dt className="text-info">{decodeSafe(key)}</dt>
-              <dd className="min-w-0 break-all">{decodeSafe(value)}</dd>
+              <dt className="text-info">{key}</dt>
+              <dd className="line-clamp-4 min-w-0 break-all">{value}</dd>
             </div>
           ))}
         </dl>
@@ -77,12 +95,12 @@ function UrlPreview({ entry }: { entry: Entry }) {
             size="xs"
             onClick={() =>
               copyText(
-                params.map(([k, v]) => `${decodeSafe(k)}=${decodeSafe(v)}`).join('\n'),
-                'Parameters copied',
+                params.map(([key, value]) => `${key}=${value}`).join('\n'),
+                operation ? 'Variables copied' : 'Parameters copied',
               )
             }
           >
-            Copy params
+            {operation ? 'Copy variables' : 'Copy params'}
           </Button>
         )}
         <Button size="xs" variant="ghost" asChild>
@@ -104,20 +122,14 @@ interface NameCellProps {
 }
 
 export function NameCell({ entry, note, duplicate, preview, locations }: NameCellProps) {
-  const failed = entry.status === 0
-  const text = (
-    <UrlText
-      host={entry.host}
-      path={entry.path}
-      className={failed ? '[&>span:last-child]:text-danger' : undefined}
-    />
-  )
+  const { operation, error } = entry
+  const text = <RequestName entry={entry} className={cn(entry.status === 0 && 'text-danger')} />
   return (
-    <div className="flex min-w-0 items-center gap-1.5 px-2">
+    <div className="@container/name flex min-w-0 items-center gap-1.5 px-2">
       {preview ? (
         <HoverCard openDelay={650} closeDelay={80}>
           <HoverCardTrigger asChild>
-            <span className="min-w-0 truncate">{text}</span>
+            <span className="flex min-w-0">{text}</span>
           </HoverCardTrigger>
           <HoverCardContent onClick={(e) => e.stopPropagation()}>
             <UrlPreview entry={entry} />
@@ -126,8 +138,13 @@ export function NameCell({ entry, note, duplicate, preview, locations }: NameCel
       ) : (
         text
       )}
+      {operation && error && (
+        <Tooltip content={error} className="wrap-anywhere whitespace-pre-line">
+          <CircleAlert className="size-3.5 shrink-0 text-danger" aria-label="Has errors" />
+        </Tooltip>
+      )}
       {duplicate && (
-        <Tooltip content="Requested more than once with the same method and URL">
+        <Tooltip content="Sent more than once with the same method, URL and body">
           <span className="shrink-0 rounded-[3px] border px-1 text-2xs text-subtle-foreground">dup</span>
         </Tooltip>
       )}

@@ -21,6 +21,8 @@ describe('detectLanguage', () => {
     ['text/css', '[hidden]{}', 'css'],
     ['text/javascript', '[1]', 'js'],
     ['application/typescript', 'type A = 1', 'js'],
+    ['application/graphql; charset=utf-8', '{ a }', 'graphql'],
+    ['application/graphql-response+json', '{}', 'json'],
     ['', '[1]', 'json'],
     ['', '<p>', 'html'],
     ['', '<?xml version="1.0"?><feed>', 'xml'],

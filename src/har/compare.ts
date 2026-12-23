@@ -1,6 +1,7 @@
 import { groupBy } from '@/lib/group-by'
 import { requestBodyText, responseBodyText } from './body'
 import { cacheDetail } from './cache'
+import { operationText } from './graphql'
 import { KIND_LABELS } from './kind'
 import { statusGroup } from './parse'
 import type { Entry, HarNameValue } from './types'
@@ -83,8 +84,11 @@ export interface CaptureDiff {
   changed: ChangedEndpoint[]
 }
 
-/** Endpoints are matched on method + path without query string. */
-export const endpointKey = (e: Entry) => `${e.method} ${e.host}${e.path.split('?')[0]}`
+/** Endpoints are matched on method + path without query string, and those of GraphQL on what is asked for. */
+export function endpointKey({ method, host, path, operation }: Entry): string {
+  const address = `${method} ${host}${path.split('?')[0]}`
+  return operation ? `${address} ${operation.name}` : address
+}
 
 const SIGNIFICANT_TIME_MS = 50
 const SIGNIFICANT_SIZE_BYTES = 512
@@ -236,10 +240,11 @@ const queryOf = (e: Entry): HarNameValue[] =>
 
 export const diffQuery = (before: Entry, after: Entry) => diffFields(queryOf(before), queryOf(after))
 
-const GENERAL: ReadonlyArray<readonly [name: string, valueOf: (e: Entry) => string | undefined]> = [
+const GENERAL: ReadonlyArray<readonly [name: string, valueOf: (e: Entry) => string | null | undefined]> = [
   ['Method', (e) => e.method],
   // The query has fields of its own.
   ['URL', (e) => e.url.split('?')[0]],
+  ['GraphQL', (e) => e.operation && operationText(e.operation)],
   ['Status', (e) => (e.pending ? 'Pending' : e.status ? String(e.status) : 'Failed')],
   ['Error', (e) => e.error],
   ['Redirects to', (e) => e.raw.response?.redirectURL],

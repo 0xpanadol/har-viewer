@@ -3,13 +3,17 @@ import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
+import { graphQlRequests } from '@/har/graphql'
 import type { Entry } from '@/har/types'
 import { formatBytes } from '@/lib/format'
+import { GraphQlSections } from './graphql-sections'
 import { PayloadBody } from './payload-body'
 
 export function PayloadTab({ entry }: { entry: Entry }) {
-  const postData = entry.raw.request?.postData
-  if (!postData || (!postData.text && !postData.params?.length)) {
+  const { text = '', params = [], mimeType = '' } = entry.raw.request?.postData ?? {}
+  const hasBody = Boolean(text || params.length)
+  const operations = entry.operation ? graphQlRequests(entry.raw) : []
+  if (!hasBody && !operations.length) {
     return (
       <EmptyState
         icon={<Send />}
@@ -19,19 +23,25 @@ export function PayloadTab({ entry }: { entry: Entry }) {
     )
   }
 
-  const size = postData.text?.length ?? 0
+  // What a GraphQL request is about comes first, and what else there is stays below.
+  const open = !operations.length
   return (
     <>
       <div className="flex items-center gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
-        <Badge tone="outline" size="md" className="font-mono">
-          {postData.mimeType || 'unknown type'}
-        </Badge>
-        {size > 0 && <span className="tabular">{formatBytes(size)}</span>}
+        {hasBody ? (
+          <Badge tone="outline" size="md" className="font-mono">
+            {mimeType || 'unknown type'}
+          </Badge>
+        ) : (
+          'Sent in the address, without a body'
+        )}
+        {text && <span className="tabular">{formatBytes(text.length)}</span>}
       </div>
-      {postData.params && postData.params.length > 0 && (
-        <Section title="Form fields" count={postData.params.length}>
+      <GraphQlSections requests={operations} />
+      {params.length > 0 && (
+        <Section title="Form fields" count={params.length} defaultOpen={open}>
           <KeyValueList
-            items={postData.params.map((p) => ({
+            items={params.map((p) => ({
               name: p.name,
               value: p.fileName ? `📎 ${p.fileName}` : p.value,
             }))}
@@ -39,7 +49,7 @@ export function PayloadTab({ entry }: { entry: Entry }) {
           />
         </Section>
       )}
-      {postData.text && <PayloadBody text={postData.text} mimeType={postData.mimeType ?? ''} />}
+      {text && <PayloadBody text={text} mimeType={mimeType} open={open} />}
     </>
   )
 }

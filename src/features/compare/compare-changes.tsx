@@ -1,6 +1,6 @@
 import { Minus, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { MethodLabel, StatusCode } from '@/components/http-labels'
+import { MethodLabel, OperationName, RequestName, StatusCode } from '@/components/http-labels'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -59,9 +59,8 @@ function EndpointList({ entries, kind }: { entries: Entry[]; kind: 'added' | 're
             aria-label={kind}
           />
           <MethodLabel method={e.method} />
-          <span className="truncate font-mono" title={e.url}>
-            <span className="text-subtle-foreground">{e.host}</span>
-            {e.path.split('?')[0]}
+          <span className="flex min-w-0" title={e.url}>
+            <RequestName entry={e} withoutQuery />
           </span>
           <span className="text-muted-foreground tabular">{formatDuration(e.time)}</span>
         </li>
@@ -107,7 +106,15 @@ function ChangedRow({ change, onOpen }: { change: ChangedEndpoint; onOpen: () =>
       >
         <MethodLabel method={after.method} />
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @lg:flex-nowrap">
-          <span className="max-w-full min-w-0 truncate font-mono">{after.path.split('?')[0]}</span>
+          <span
+            className={cn(
+              'max-w-full min-w-0 truncate font-mono',
+              after.operation && 'text-subtle-foreground',
+            )}
+          >
+            {after.path.split('?')[0]}
+          </span>
+          {after.operation && <OperationName operation={after.operation} className="max-w-full" />}
           {statusChange && (
             <span className="inline-flex shrink-0 items-center gap-1.5">
               <StatusCode status={before.status} />

@@ -1,5 +1,6 @@
 import { isPinnedIn, noteIn } from '../annotations'
 import { CACHE_LABELS } from '../cache'
+import { operationText } from '../graphql'
 import type { Page } from '../pages'
 import type { Entry, HarCookie, HarEntry } from '../types'
 
@@ -12,17 +13,19 @@ const csvCell = (value: string | number) => {
 }
 
 /**
- * Says which page each request belongs to when there are several to tell apart, and what is pinned or
- * noted when something is.
+ * Says which page each request belongs to when there are several to tell apart, what is asked for when
+ * there is GraphQL, and what is pinned or noted when something is.
  */
 export function toCsv(entries: readonly Entry[], pages: readonly Page[] = []): string {
   const titles = pages.length > 1 ? new Map(pages.map((page) => [page.id, page.title])) : null
+  const hasOperations = entries.some((e) => e.operation)
   const hasPins = entries.some((e) => isPinnedIn(e.raw))
   const hasNotes = entries.some((e) => noteIn(e.raw))
   const header = [
     '#',
     'Method',
     'URL',
+    ...(hasOperations ? ['GraphQL'] : []),
     'Domain',
     'Status',
     'Error',
@@ -43,6 +46,7 @@ export function toCsv(entries: readonly Entry[], pages: readonly Page[] = []): s
     e.id + 1,
     e.method,
     e.url,
+    ...(hasOperations ? [e.operation ? operationText(e.operation) : ''] : []),
     e.host,
     e.status,
     e.error,

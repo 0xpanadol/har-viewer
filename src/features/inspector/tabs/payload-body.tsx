@@ -4,8 +4,6 @@ import { Highlight } from '@/components/highlight'
 import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
 import { detectLanguage, formBoundary, isForm } from '@/har/body'
-import { graphQlBody, type GraphQlBody } from '@/har/graphql'
-import { formatJson, parseJson } from '@/har/json'
 import { prepareSource } from '@/har/source'
 import type { Language } from '@/lib/code/scan'
 import { formatBytes } from '@/lib/format'
@@ -19,30 +17,10 @@ function RawBody({ text }: { text: string }) {
   )
 }
 
-function GraphQl({ body, text }: { body: GraphQlBody; text: string }) {
-  const { query, operationName, variables } = body
-  return (
-    <>
-      <Section title={operationName ? `GraphQL · ${operationName}` : 'GraphQL query'}>
-        <CodeBlock content={query} language="text" />
-      </Section>
-      {variables?.type === 'object' && variables.members.length > 0 && (
-        <Section title="Variables" count={variables.members.length}>
-          <CodeBlock content={formatJson(variables)} language="json" />
-        </Section>
-      )}
-      <Section title="JSON body" defaultOpen={false}>
-        <CodeBlock content={text} language="json" />
-      </Section>
-      <RawBody text={text} />
-    </>
-  )
-}
-
-function Multipart({ text, boundary }: { text: string; boundary: string }) {
+function Multipart({ text, boundary, open }: { text: string; boundary: string; open: boolean }) {
   const parts = text.split(`--${boundary}`).filter((p) => p.trim() && p.trim() !== '--')
   return (
-    <Section title="Multipart form data" count={parts.length}>
+    <Section title="Multipart form data" count={parts.length} defaultOpen={open}>
       <ul className="flex flex-col gap-2 px-3">
         {parts.map((part, i) => {
           const [head = '', ...rest] = part.split(/\r?\n\r?\n/)
@@ -95,23 +73,28 @@ const TITLES: Record<Language, string> = {
   html: 'HTML body',
   js: 'JavaScript body',
   css: 'CSS body',
+  graphql: 'GraphQL body',
   text: 'Body',
 }
 
-/** Picks the most useful rendering for a request body based on its type and shape. */
-export function PayloadBody({ text, mimeType }: { text: string; mimeType: string }) {
-  const graphQl = graphQlBody(parseJson(text))
-  if (graphQl) return <GraphQl body={graphQl} text={text} />
+interface PayloadBodyProps {
+  text: string
+  mimeType: string
+  /** Whether to show it right away. */
+  open: boolean
+}
 
+/** Picks the most useful rendering for a request body based on its type and shape. */
+export function PayloadBody({ text, mimeType, open }: PayloadBodyProps) {
   const boundary = formBoundary(mimeType)
-  if (boundary) return <Multipart text={text} boundary={boundary} />
+  if (boundary) return <Multipart text={text} boundary={boundary} open={open} />
 
   const language = detectLanguage(mimeType, text)
   if (isForm(mimeType) && language === 'text' && text.includes('=')) {
     const fields = [...new URLSearchParams(text)].map(([name, value]) => ({ name, value }))
     return (
       <>
-        <Section title="Form data" count={fields.length}>
+        <Section title="Form data" count={fields.length} defaultOpen={open}>
           <KeyValueList items={fields} decode />
         </Section>
         <RawBody text={text} />
@@ -121,7 +104,7 @@ export function PayloadBody({ text, mimeType }: { text: string; mimeType: string
 
   return (
     <>
-      <Section title={TITLES[language]}>
+      <Section title={TITLES[language]} defaultOpen={open}>
         <CodeBlock content={text} language={language} />
       </Section>
       {language !== 'text' && <RawBody text={text} />}

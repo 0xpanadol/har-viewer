@@ -96,7 +96,14 @@ export function InspectorHeader({ entry }: { entry: Entry }) {
         </div>
       </div>
 
-      <div className="group/url mt-2 flex items-start gap-1">
+      {entry.operation && (
+        <p className="mt-2 font-mono text-[13px] leading-snug font-medium wrap-anywhere">
+          <span className="font-normal text-muted-foreground">{entry.operation.type || 'GraphQL'}</span>{' '}
+          {entry.operation.name}
+        </p>
+      )}
+
+      <div className={cn('group/url flex items-start gap-1', entry.operation ? 'mt-1' : 'mt-2')}>
         <p
           className="line-clamp-3 min-w-0 flex-1 font-mono text-[13px] leading-snug break-all"
           title={entry.url}

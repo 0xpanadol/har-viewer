@@ -12,6 +12,8 @@ export const FACET_VALUES = {
   domains: (e: Entry): string => e.host,
   /** Without the query, so one value covers every call to an endpoint. */
   urls: (e: Entry): string => e.host + e.path.split(/[?#]/, 1)[0],
+  /** Empty for most requests, which aren't GraphQL. */
+  operations: (e: Entry): string => e.operation?.name ?? '',
 } as const
 
 export type FacetKind = keyof typeof FACET_VALUES
@@ -25,6 +27,7 @@ export const FACET_LABELS: Record<FacetKind, string> = {
   types: 'Content type',
   domains: 'Domain',
   urls: 'URL',
+  operations: 'GraphQL operation',
 }
 
 export interface FacetOption {
@@ -90,6 +93,8 @@ export function countValues(
   return values.map((value) => ({ value, count: counts.get(value) ?? 0 }))
 }
 
+const byCount = (a: FacetOption, b: FacetOption) => b.count - a.count || a.value.localeCompare(b.value)
+
 /**
  * The values to choose from. URLs are picked from a request instead: there can be thousands. Pages
  * have more to them than a value and a count (see ./pages).
@@ -102,8 +107,10 @@ export function computeFacets(entries: readonly Entry[]): FacetCounts {
     statuses: tally(entries, FACET_VALUES.statuses).sort(rankBy(STATUS_ORDER)),
     methods: tally(entries, FACET_VALUES.methods).sort(rankBy(METHOD_ORDER)),
     types: tally(entries, FACET_VALUES.types).sort(rankBy(TYPE_ORDER)),
-    domains: tally(entries, FACET_VALUES.domains).sort(
-      (a, b) => b.count - a.count || a.value.localeCompare(b.value),
-    ),
+    domains: tally(entries, FACET_VALUES.domains).sort(byCount),
+    operations: tally(
+      entries.filter((e) => e.operation),
+      FACET_VALUES.operations,
+    ).sort(byCount),
   }
 }

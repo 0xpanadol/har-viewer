@@ -86,6 +86,52 @@ describe('colorize', () => {
     ])
   })
 
+  it('knows GraphQL', () => {
+    expect(
+      colored('query Q($a: [In!] = NONE) { b: c(d: RED, e: $a) @f { ... on G { h } } } # i', 'graphql'),
+    ).toEqual([
+      'literal query',
+      'key Q',
+      'punct (',
+      'attr $a',
+      'punct :',
+      'punct [',
+      'tag In',
+      'punct !]',
+      'punct =',
+      'literal NONE',
+      'punct )',
+      'punct {',
+      'key b',
+      'punct :',
+      'punct (',
+      'key d',
+      'punct :',
+      'literal RED',
+      'key e',
+      'punct :',
+      'attr $a',
+      'punct )',
+      'attr @f',
+      'punct {',
+      'punct ...',
+      'literal on',
+      'tag G',
+      'punct {',
+      'punct }',
+      'punct }',
+      'punct }',
+      'comment # i',
+    ])
+    expect(colored('type A implements B {}', 'graphql')).toEqual([
+      'literal type',
+      'key A',
+      'literal implements',
+      'tag B',
+      'punct {}',
+    ])
+  })
+
   it('leaves other text plain', () => {
     expect(colored('const a = "b"', 'text')).toEqual([])
     expect(colored('', 'js')).toEqual([])

@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { useState } from 'react'
-import { MethodLabel, StatusCode } from '@/components/http-labels'
+import { MethodLabel, RequestName, StatusCode } from '@/components/http-labels'
 import type { IssueCheck, IssueItem } from '@/har/issues'
 import { cn } from '@/lib/cn'
 import { useAppStore } from '@/store'
@@ -24,11 +24,12 @@ function ItemRow({ item }: { item: IssueItem }) {
       >
         <MethodLabel method={first.method} />
         <StatusCode status={first.status} />
-        <span className="truncate font-mono" title={first.url}>
-          <span className="text-subtle-foreground">{first.host}</span>
-          {first.path}
+        <span className="flex min-w-0" title={first.url}>
+          <RequestName entry={first} />
         </span>
-        <span className="font-mono font-medium tabular">{item.metric}</span>
+        <span className="max-w-[min(20rem,40vw)] truncate font-mono font-medium tabular" title={item.metric}>
+          {item.metric}
+        </span>
       </button>
       {chain && (
         <ol className="mb-1.5 ml-[calc(116px+1.5rem+1rem)] flex flex-col border-l pl-3">

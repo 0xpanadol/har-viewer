@@ -9,6 +9,7 @@ const TYPES: ReadonlyArray<[type: RegExp, language: Language]> = [
   [/xml|svg/, 'xml'],
   [/css/, 'css'],
   [/javascript|ecmascript|typescript|jsx/, 'js'],
+  [/^application\/graphql\s*(?:;|$)/, 'graphql'],
 ]
 
 const EXTENSIONS: ReadonlyArray<[extension: RegExp, language: Language]> = [
@@ -17,6 +18,7 @@ const EXTENSIONS: ReadonlyArray<[extension: RegExp, language: Language]> = [
   [/\.(?:json|map|webmanifest)$/, 'json'],
   [/\.(?:xml|svg|xsl|rss|atom)$/, 'xml'],
   [/\.html?$/, 'html'],
+  [/\.(?:graphqls?|gql)$/, 'graphql'],
 ]
 
 const JSON_VALUE = /^\s*(?:["[{]|(?:-?\d[\d.e+-]*|true|false|null)\s*$)/i

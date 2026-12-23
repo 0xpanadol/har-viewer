@@ -1,4 +1,5 @@
 import type { CacheResult } from './cache'
+import type { Operation } from './graphql'
 import type { RequestKind } from './kind'
 import type { Priority } from './priority'
 
@@ -160,6 +161,8 @@ export interface Entry {
   pending: boolean
   /** The id of the page that requested it, or empty when the capture doesn't tell. */
   page: string
+  /** What it asks a GraphQL server for, or null when it is another kind of request. */
+  operation: Operation | null
   /** What the resource was requested as: a fetch, a document, a script… */
   kind: RequestKind
   /** What came back, as a short label for the content type: json, js, css, html, img, font… */
@@ -177,7 +180,10 @@ export interface Entry {
   priority: Priority | ''
   /** Which cache it came from, or missed. Empty when none had to do with it. */
   cache: CacheResult | ''
-  /** Why it failed. Also set when a response broke off, which leaves the status as it was. */
+  /**
+   * Why it failed. The status can still be a good one: when the response broke off, or when it says
+   * that a GraphQL operation has errors.
+   */
   error: string
 }
 

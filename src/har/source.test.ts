@@ -32,6 +32,7 @@ describe('prepareSource', () => {
     expect(prepare('a{b:c}', 'css').text).toBe('a {\n  b: c\n}')
     expect(prepare('<ul><li>a</li></ul>', 'html').text).toBe('<ul>\n  <li>a</li>\n</ul>')
     expect(prepare('<a><b/></a>', 'xml').text).toBe('<a>\n  <b />\n</a>')
+    expect(prepare('{a{b}}', 'graphql').text).toBe('{\n  a {\n    b\n  }\n}')
     expect(prepare('a();b()', 'text')).toMatchObject({ text: 'a();b()', formatted: false })
   })
 
@@ -48,6 +49,10 @@ describe('prepareSource', () => {
     expect([text, [...lines], formatted]).toEqual(['a\nb\nc\nd', [0, 2, 4, 6, 8], false])
   })
 
+  it('leaves queries as they are when they aren’t valid', () => {
+    expect(prepare('{a{b}', 'graphql')).toMatchObject({ text: '{a{b}', formatted: false })
+  })
+
   it('leaves text as it is when it is nested too deeply', () => {
     const nested = (open: string, close: string) => open.repeat(50_000) + close.repeat(50_000)
     const texts: Array<[string, Language]> = [
@@ -57,6 +62,7 @@ describe('prepareSource', () => {
       [nested('a{', '}'), 'css'],
       [nested('<a>', '</a>'), 'xml'],
       [nested('<div>', '</div>'), 'html'],
+      [nested('{a', '}'), 'graphql'],
     ]
     for (const [text, language] of texts)
       expect(prepare(text, language).formatted, `${language} ${text.slice(0, 5)}`).toBe(false)

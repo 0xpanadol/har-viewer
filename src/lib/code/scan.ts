@@ -1,11 +1,12 @@
 import { lastUpTo } from '../search-sorted'
 import type { Lines } from './blocks'
 import { FoldFinder, NO_FOLDS, type Folds } from './folds'
+import { readGraphQl, type TokenKind } from './graphql-lexer'
 import { readMarkup, VOID, type Dialect } from './markup-reader'
 import { Kind, lexScript, Role } from './script-lexer'
 import { readStyles } from './style-reader'
 
-export type Language = 'json' | 'html' | 'xml' | 'css' | 'js' | 'text'
+export type Language = 'json' | 'html' | 'xml' | 'css' | 'js' | 'graphql' | 'text'
 
 /** What parts of a text are, as far as their color goes. */
 export const Color = {
@@ -178,6 +179,48 @@ function scanStyle(scan: Scan, [from, to]: Range): void {
   }
 }
 
+const GRAPHQL_COLORS: Record<Exclude<TokenKind, 'name'>, number> = {
+  comment: Color.comment,
+  string: Color.string,
+  number: Color.number,
+  variable: Color.attr,
+  directive: Color.attr,
+  punctuator: Color.punct,
+}
+/** What definitions start with, and the name of what they define comes after. */
+const GRAPHQL_DEFINES = /^(?:query|mutation|subscription|fragment|type|interface|union|enum|input|scalar)$/
+const GRAPHQL_KEYWORD = /^(?:on|schema|extend|implements|directive|repeatable)$/
+
+function scanGraphQl(scan: Scan): void {
+  const tokens = [...readGraphQl(scan.text)]
+  let braces = 0
+  let parentheses = 0
+
+  const colorOf = (name: string, at: number): number => {
+    const before = tokens[at - 1]?.text ?? ''
+    if (tokens[at + 1]?.text === ':') return Color.key
+    if (before === 'on') return Color.tag
+    if (braces) {
+      if (parentheses || (name === 'on' && before === '...')) return Color.literal
+      return Color.plain
+    }
+    // Between the parentheses are variables with their types, and what they are by default.
+    if (parentheses) return before === '=' ? Color.literal : Color.tag
+    if (GRAPHQL_DEFINES.test(before)) return Color.key
+    return GRAPHQL_DEFINES.test(name) || GRAPHQL_KEYWORD.test(name) ? Color.literal : Color.tag
+  }
+
+  tokens.forEach(({ kind, text, start, end }, at) => {
+    scan.painter.paint(kind === 'name' ? colorOf(text, at) : GRAPHQL_COLORS[kind], start, end)
+    if (kind !== 'punctuator') return
+    findBracket(scan, start)
+    if (text === '(') parentheses++
+    else if (text === ')') parentheses--
+    else if (text === '{' && !parentheses) braces++
+    else if (text === '}' && !parentheses) braces--
+  })
+}
+
 const ENTITY = /&(?:#\d+|#x[\da-f]+|\w+);/gi
 
 function scanMarkup(scan: Scan, dialect: Dialect): void {
@@ -238,6 +281,7 @@ export function scanCode(
   if (language === 'json') scanJson(scan, all)
   else if (language === 'js') scanScript(scan, all)
   else if (language === 'css') scanStyle(scan, all)
+  else if (language === 'graphql') scanGraphQl(scan)
   else scanMarkup(scan, language)
   return { colors: painter.finish(text.length), folds: finder.finish() }
 }

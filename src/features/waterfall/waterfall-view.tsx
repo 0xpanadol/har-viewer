@@ -110,7 +110,8 @@ function EntryRow({ entry, range, selected, onHover, style, className }: EntryRo
   const total = segments.reduce((sum, s) => sum + s.duration, 0) || 1
   const left = ((entry.startTime - range.start) / duration) * 100
   const width = (entry.time / duration) * 100
-  const name = entry.path.split('?')[0]!.split('/').filter(Boolean).pop() || entry.host
+  const name =
+    entry.operation?.name || entry.path.split('?')[0]!.split('/').filter(Boolean).pop() || entry.host
   return (
     <div
       role="button"

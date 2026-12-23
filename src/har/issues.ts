@@ -1,5 +1,6 @@
 import { groupBy } from '@/lib/group-by'
-import { shortReason } from './failure'
+import { requestBodyText } from './body'
+import { failureReason, shortReason } from './failure'
 import { findHeader } from './headers'
 import type { Entry } from './types'
 
@@ -37,10 +38,18 @@ function httpErrors(entries: readonly Entry[]): IssueItem[] {
     .map((e) => single(e, shortReason(e.error) || ms(e.time)))
 }
 
+const hasGoodStatus = (e: Entry) => e.status > 0 && e.status < 400
+
 function interrupted(entries: readonly Entry[]): IssueItem[] {
   return entries
-    .filter((e) => e.error && e.status > 0 && e.status < 400)
+    .filter((e) => hasGoodStatus(e) && failureReason(e.raw))
     .map((e) => single(e, shortReason(e.error)))
+}
+
+function graphQlErrors(entries: readonly Entry[]): IssueItem[] {
+  return entries
+    .filter((e) => hasGoodStatus(e) && e.operation && e.error && !failureReason(e.raw))
+    .map((e) => single(e, e.error))
 }
 
 function slowTtfb(entries: readonly Entry[]): IssueItem[] {
@@ -131,12 +140,19 @@ function mixedContent(entries: readonly Entry[]): IssueItem[] {
   return entries.filter((e) => e.url.startsWith('http://')).map((e) => single(e, 'http'))
 }
 
-/** Requests are duplicates within one page; opening the next one naturally repeats some. */
-export const duplicateKey = (e: Entry) => `${e.page} ${e.method} ${e.url}`
+/**
+ * The same request sent more than once by the same page; opening the next one naturally repeats some.
+ * Bodies can be long, so they are only looked at when everything else is the same.
+ */
+export function duplicateGroups(entries: readonly Entry[]): Entry[][] {
+  const repeated = (groups: Map<string, Entry[]>) => [...groups.values()].filter((group) => group.length > 1)
+  return repeated(groupBy(entries, (e) => `${e.page} ${e.method} ${e.url}`)).flatMap((group) =>
+    repeated(groupBy(group, (e) => requestBodyText(e) ?? '')),
+  )
+}
 
 function duplicates(entries: readonly Entry[]): IssueItem[] {
-  return [...groupBy(entries, duplicateKey).values()]
-    .filter((group) => group.length > 1)
+  return duplicateGroups(entries)
     .sort((a, b) => b.length - a.length)
     .map((group) => ({ entries: group, metric: `×${group.length}` }))
 }
@@ -150,6 +166,13 @@ const CHECKS: CheckDefinition[] = [
     severity: 'critical',
     run: httpErrors,
     description: 'Responses with a 4xx/5xx status, or requests that never completed.',
+  },
+  {
+    id: 'graphql',
+    title: 'GraphQL errors',
+    severity: 'critical',
+    run: graphQlErrors,
+    description: 'The status says that all is well, but the response has errors in place of some data.',
   },
   {
     id: 'mixed',
@@ -221,7 +244,7 @@ const CHECKS: CheckDefinition[] = [
     title: 'Duplicate requests',
     severity: 'info',
     run: duplicates,
-    description: 'The same method and URL requested more than once by the same page.',
+    description: 'The same method, URL and body sent more than once by the same page.',
   },
 ]
 

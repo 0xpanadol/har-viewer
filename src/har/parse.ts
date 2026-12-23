@@ -1,5 +1,6 @@
 import { cacheResult } from './cache'
 import { failureReason } from './failure'
+import { graphQlError, graphQlOperation } from './graphql'
 import { findHeader } from './headers'
 import { initiatorUrl } from './initiators'
 import { requestKind } from './kind'
@@ -90,6 +91,7 @@ export function toEntry(source: HarEntry, id: number, pages?: ReadonlySet<string
   const raw = repairEntry(source)
   const url = raw.request?.url ?? ''
   const { host, path } = splitUrl(url)
+  const operation = graphQlOperation(raw)
   return {
     id,
     raw,
@@ -101,6 +103,7 @@ export function toEntry(source: HarEntry, id: number, pages?: ReadonlySet<string
     statusText: raw.response?.statusText ?? '',
     pending: raw.response?._pending === true,
     page: pages?.has(raw.pageref) ? (raw.pageref ?? '') : '',
+    operation,
     kind: requestKind(raw),
     type: resourceType(raw),
     size: contentSize(raw),
@@ -112,7 +115,7 @@ export function toEntry(source: HarEntry, id: number, pages?: ReadonlySet<string
     httpVersion: raw.response?.httpVersion || raw.request?.httpVersion || '',
     priority: priorityOf(raw._priority),
     cache: cacheResult(raw),
-    error: failureReason(raw),
+    error: failureReason(raw) || (operation ? graphQlError(raw) : ''),
   }
 }
 

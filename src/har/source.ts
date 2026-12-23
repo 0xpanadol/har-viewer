@@ -1,6 +1,7 @@
 import { linesOf, type Lines } from '@/lib/code/blocks'
 import { scanCode, type Colors, type Language } from '@/lib/code/scan'
 import type { Folds } from '@/lib/code/folds'
+import { formatGraphQl } from '@/lib/code/graphql'
 import { formatLooseJson } from '@/lib/code/json'
 import { formatMarkup } from '@/lib/code/markup'
 import { formatScript } from '@/lib/code/script'
@@ -62,10 +63,12 @@ function layOut({ text, language, layout }: SourceRequest): string | undefined {
     if (language === 'json') return layOutJson(text, layout)
     if (language === 'js') return formatScript(text)
     if (language === 'css') return formatStyle(text)
+    if (language === 'graphql') return formatGraphQl(text)
     return formatMarkup(text, language)
   } catch (error) {
-    // Thousands of brackets in each other are too much for the call stack, or to indent.
-    if (error instanceof RangeError) return undefined
+    // Thousands of brackets in each other are too much for the call stack, or to indent. And what isn't
+    // valid can't always be laid out.
+    if (error instanceof RangeError || error instanceof SyntaxError) return undefined
     throw error
   }
 }

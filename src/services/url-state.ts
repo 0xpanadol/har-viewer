@@ -15,10 +15,11 @@ const FACET_PARAMS: Record<FacetKind, string> = {
   types: 't',
   domains: 'd',
   urls: 'u',
+  operations: 'o',
 }
 
 /** Values that can have commas in them, or be empty: the requests that belong to no page. */
-const isFreeText = (kind: FacetKind) => kind === 'urls' || kind === 'pages'
+const isFreeText = (kind: FacetKind) => kind === 'urls' || kind === 'pages' || kind === 'operations'
 
 /** One parameter with commas between the values, or one per value for free text. */
 function setList(p: URLSearchParams, kind: FacetKind, key: string, values: readonly string[] = []) {

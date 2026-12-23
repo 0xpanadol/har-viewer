@@ -18,7 +18,7 @@ export function inspectorTabs(entry: Entry): TabDefinition[] {
     {
       id: 'payload',
       label: 'Payload',
-      dot: Boolean(request?.postData?.text || request?.postData?.params?.length),
+      dot: Boolean(request?.postData?.text || request?.postData?.params?.length || entry.operation),
     },
     { id: 'response', label: 'Response', dot: Boolean(response?.content?.text) },
     { id: 'cookies', label: 'Cookies', count: cookieCount || undefined },

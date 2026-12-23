@@ -2,6 +2,7 @@ import { CopyButton } from '@/components/copy-button'
 import { KeyValueList, type KeyValue } from '@/components/key-value-list'
 import { Section } from '@/components/section'
 import { cacheDetail } from '@/har/cache'
+import { operationText } from '@/har/graphql'
 import { initiatorDetail } from '@/har/initiators'
 import { KIND_LABELS } from '@/har/kind'
 import { priorityDetail } from '@/har/priority'
@@ -22,6 +23,7 @@ export function HeadersTab({ entry }: { entry: Entry }) {
   const general: KeyValue[] = [
     { name: 'Request URL', value: entry.url },
     { name: 'Request method', value: entry.method },
+    ...(entry.operation ? [{ name: 'GraphQL', value: operationText(entry.operation) }] : []),
     { name: 'Status code', value: `${entry.status} ${entry.statusText}`.trim() },
     ...(entry.error ? [{ name: 'Error', value: entry.error }] : []),
     { name: 'Requested as', value: KIND_LABELS[entry.kind] },

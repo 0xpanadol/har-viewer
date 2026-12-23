@@ -29,6 +29,7 @@ export function facetText(state: AppState, kind: FacetKind, value: string): stri
 
 /** From the narrowest to the widest, with the page apart. */
 const REQUEST_FACETS: readonly FacetKind[] = [
+  'operations',
   'urls',
   'domains',
   'kinds',
@@ -39,8 +40,13 @@ const REQUEST_FACETS: readonly FacetKind[] = [
 ]
 
 /** What a request can be filtered by: the value it has for each facet. */
-export const facetsOf = (state: AppState, entry: Entry) =>
-  REQUEST_FACETS.filter((kind) => kind !== 'pages' || selectPageMap(state).size > 1).map((kind) => {
+export function facetsOf(state: AppState, entry: Entry) {
+  const applies: Partial<Record<FacetKind, boolean>> = {
+    operations: entry.operation !== null,
+    pages: selectPageMap(state).size > 1,
+  }
+  return REQUEST_FACETS.filter((kind) => applies[kind] ?? true).map((kind) => {
     const value = FACET_VALUES[kind](entry)
     return { kind, value, label: FACET_LABELS[kind], text: facetText(state, kind, value) }
   })
+}

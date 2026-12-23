@@ -1,4 +1,5 @@
 import { noteIn } from '../annotations'
+import { graphQlOperation, operationText } from '../graphql'
 import { findHeader } from '../headers'
 import type { HarEntry } from '../types'
 
@@ -39,7 +40,8 @@ function toItem(entry: HarEntry) {
     request.body = { mode: 'raw', raw: text, ...(language ? { options: { raw: { language } } } : {}) }
   }
 
-  return { name: `${method} ${parsed?.pathname ?? url}`, request }
+  const operation = graphQlOperation(entry)
+  return { name: operation ? operationText(operation) : `${method} ${parsed?.pathname ?? url}`, request }
 }
 
 /** Postman Collection v2.1 */
