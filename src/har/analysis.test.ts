@@ -58,8 +58,9 @@ describe('parse', () => {
   })
 
   it('computes the capture range without spreading large arrays', () => {
-    const many = Array.from({ length: 200_000 }, (_, i) => entry(i, { start: i, time: 5 }))
-    expect(captureRange(many)).toEqual({ start: many[0]!.startTime, end: many.at(-1)!.startTime + 5 })
+    const first = entry(0, { time: 5 })
+    const many = Array.from({ length: 200_000 }, (_, i) => ({ ...first, startTime: first.startTime + i }))
+    expect(captureRange(many)).toEqual({ start: first.startTime, end: first.startTime + 199_999 + 5 })
   })
 
   it('handles pending status group and grows range incrementally', () => {
