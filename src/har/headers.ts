@@ -52,7 +52,6 @@ export function headerError({ name, value }: HarNameValue): string | null {
       ? 'A header name can only have letters, digits and a few signs such as “-” and “_”.'
       : 'This header needs a name.'
   }
-  // eslint-disable-next-line no-control-regex -- control characters are what this looks for
   if (/[\0\r\n]|[^\0-\xff]/.test(value))
     return 'A header value can’t have line breaks, emoji or letters beyond Latin-1.'
   return null
