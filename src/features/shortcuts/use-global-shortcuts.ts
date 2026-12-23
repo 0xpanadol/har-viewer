@@ -13,15 +13,13 @@ import { VIEWS, viewById } from '../shell/views'
 
 const store = useAppStore.getState
 
-/** Widgets that use arrow/Enter keys themselves (Radix tabs, menus, radio groups, trees, players…). */
-function ownsKeys(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    target.closest(
-      '[role="tablist"],[role="radiogroup"],[role="menu"],[role="listbox"],[role="tree"],button,a,video,audio,[role="button"]',
-    ) !== null
-  )
-}
+const isWithin = (target: EventTarget | null, selector: string) =>
+  target instanceof Element && target.closest(selector) !== null
+
+/** Whether arrow keys do something else there. Widgets that say so by preventing the default need no mention. */
+const usesArrows = (target: EventTarget | null) => isWithin(target, '[role="tree"],video,audio')
+
+const usesEnter = (target: EventTarget | null) => isWithin(target, 'button,a,[role="button"],video,audio')
 
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
 
@@ -114,14 +112,14 @@ function handleKey(e: KeyboardEvent): boolean {
       s.setFollowing(selectFollowedSide(s) === null)
       return true
     case 'j':
-    case 'ArrowDown':
-      if (!navigable || ownsKeys(e.target)) return false
-      moveSelection(1)
-      return true
     case 'k':
+      if (!navigable) return false
+      moveSelection(e.key === 'j' ? 1 : -1)
+      return true
+    case 'ArrowDown':
     case 'ArrowUp':
-      if (!navigable || ownsKeys(e.target)) return false
-      moveSelection(-1)
+      if (!navigable || usesArrows(e.target)) return false
+      moveSelection(e.key === 'ArrowDown' ? 1 : -1)
       return true
     case 'Home':
     case 'End':
@@ -134,7 +132,7 @@ function handleKey(e: KeyboardEvent): boolean {
       moveSelection(e.key === 'PageDown' ? 20 : -20)
       return true
     case 'Enter':
-      if (selected === null || ownsKeys(e.target)) return false
+      if (selected === null || usesEnter(e.target)) return false
       s.setInspectorOpen(!s.inspectorOpen)
       return true
     case 'Escape':
