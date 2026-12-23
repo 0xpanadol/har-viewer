@@ -1,5 +1,7 @@
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// Loaded up front, because the service only does when it is needed.
+import '@/har/sample'
 import { harEntry } from '@/har/test-utils'
 import type { HarLog } from '@/har/types'
 import { useAppStore } from '@/store'
@@ -129,7 +131,10 @@ const harFile = (name: string, ...starts: number[]) => {
   return new File([], name)
 }
 const files = new Map<string, HarLog>()
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+/** Counts turns of the event loop rather than time, which a busy computer runs out of. */
+async function settle() {
+  for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setTimeout(resolve, 0))
+}
 
 describe('with notes and pins', () => {
   beforeEach(() => {
