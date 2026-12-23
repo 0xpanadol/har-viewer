@@ -48,7 +48,7 @@ describe('placeBars', () => {
   })
 
   it('makes room for even the shortest', () => {
-    expect(place().at(-1)).toMatchObject({ left: 50, width: 3, tone: 'ok' })
+    expect(place().at(-1)).toMatchObject({ left: 50, width: 3, series: 'ok' })
   })
 
   it('cuts off what is not on the chart', () => {

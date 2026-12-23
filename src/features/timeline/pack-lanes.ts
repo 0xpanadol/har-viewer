@@ -1,3 +1,4 @@
+import { seriesOf, type EntrySeries } from '@/har/metrics'
 import { spanOf } from '@/har/timings'
 import type { CaptureRange, Entry } from '@/har/types'
 import { groupBy } from '@/lib/group-by'
@@ -11,6 +12,7 @@ export interface Lane {
 }
 
 const MAX_ROWS = 10
+const ERRORS = new Set<EntrySeries>(['clientError', 'serverError'])
 
 /**
  * Spreads what overlaps in time over rows. Takes the items in the order they start; once there are
@@ -38,19 +40,14 @@ export function packLanes(entries: readonly Entry[]): Lane[] {
     host,
     rows: packRows(list, spanOf),
     count: list.length,
-    errors: list.filter((e) => !e.pending && (e.status >= 400 || e.status === 0)).length,
+    errors: list.filter((e) => ERRORS.has(seriesOf(e))).length,
   }))
 }
-
-export type BarTone = 'ok' | 'warning' | 'critical'
-
-const toneOf = ({ status }: Entry): BarTone =>
-  status === 0 || status >= 500 ? 'critical' : status >= 400 ? 'warning' : 'ok'
 
 /** The bar of a request, in pixels. */
 export interface Bar {
   entry: Entry
-  tone: BarTone
+  series: EntrySeries
   left: number
   width: number
 }
@@ -74,9 +71,9 @@ export function placeBars(
     if (!span) continue
     const left = fractionOf(scale, span.start) * chartWidth
     const width = Math.max(MIN_BAR, fractionOf(scale, span.end) * chartWidth - left)
-    const bar = { entry, tone: toneOf(entry), left, width }
+    const bar = { entry, series: seriesOf(entry), left, width }
     const isSame =
-      last?.tone === bar.tone && left < last.left + 1 && left + width < last.left + last.width + 1
+      last?.series === bar.series && left < last.left + 1 && left + width < last.left + last.width + 1
     if (isSame && entry.id !== selectedId) continue
     bars.push(bar)
     last = bar

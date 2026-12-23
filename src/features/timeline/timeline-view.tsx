@@ -1,17 +1,12 @@
 import { SearchX } from 'lucide-react'
 import { Legend } from '@/components/charts'
 import { LoadMarkerLegend } from '@/components/load-markers'
+import { ENTRY_SERIES, STATUS_SERIES } from '@/components/status-colors'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useAppStore } from '@/store'
 import { selectVisiblePages, useVisibleEntries } from '@/store/selectors'
 import { FilterToolbar } from '../filters/filter-toolbar'
 import { TimelineChart } from './timeline-chart'
-
-const LEGEND = [
-  { label: 'Success / redirect', swatch: 'bg-chart-series' },
-  { label: '4xx', swatch: 'bg-chart-warning' },
-  { label: '5xx / failed', swatch: 'bg-chart-critical' },
-]
 
 export function TimelineView() {
   const entries = useVisibleEntries()
@@ -24,7 +19,7 @@ export function TimelineView() {
           Each lane is a domain; stacked bars are requests in flight at the same time.
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <Legend items={LEGEND} />
+          <Legend items={entries.some((e) => e.pending) ? ENTRY_SERIES : STATUS_SERIES} />
           <LoadMarkerLegend pages={pages.filter((page) => page.number > 0)} />
         </div>
       </div>

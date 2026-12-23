@@ -1,6 +1,6 @@
 import { isFromBrowser } from './cache'
 import { findHeader } from './headers'
-import { captureRange, entryStatusGroup, statusGroup } from './parse'
+import { captureRange, entryStatusGroup } from './parse'
 import { protocolLabel } from './protocol'
 import { isRedirect } from './redirects'
 import { PHASES, phaseSegments, type PhaseKey } from './timings'
@@ -179,12 +179,19 @@ export interface HistogramBucket {
   total: number
 }
 
-export function seriesOf(group: StatusGroup): HistogramSeries {
-  if (group === '3xx') return 'redirect'
-  if (group === '4xx') return 'clientError'
-  if (group === '5xx' || group === 'failed') return 'serverError'
-  return 'ok'
+export type EntrySeries = HistogramSeries | 'pending'
+
+const SERIES_OF: Record<StatusGroup, EntrySeries> = {
+  pending: 'pending',
+  '1xx': 'ok',
+  '2xx': 'ok',
+  '3xx': 'redirect',
+  '4xx': 'clientError',
+  '5xx': 'serverError',
+  failed: 'serverError',
 }
+
+export const seriesOf = (entry: Entry): EntrySeries => SERIES_OF[entryStatusGroup(entry)]
 
 /** Request starts bucketed over the capture duration (offsets in ms from `start`). */
 export function histogram(
@@ -202,10 +209,11 @@ export function histogram(
     total: 0,
   }))
   for (const e of entries) {
-    if (e.pending) continue
+    const series = seriesOf(e)
+    if (series === 'pending') continue
     const index = Math.min(count - 1, Math.max(0, Math.floor((e.startTime - start) / width)))
     const bucket = buckets[index]!
-    bucket.counts[seriesOf(statusGroup(e.status))]++
+    bucket.counts[series]++
     bucket.total++
   }
   return buckets

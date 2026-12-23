@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { LoadMarkers } from '@/components/load-markers'
 import { PageStarts } from '@/components/page-starts'
+import { SERIES_FILL } from '@/components/status-colors'
 import { TimeGridLines } from '@/components/time-axis'
 import type { Page } from '@/har/pages'
 import type { Entry } from '@/har/types'
@@ -11,17 +12,11 @@ import type { TimeScale } from '@/lib/time-scale'
 import { useAppStore } from '@/store'
 import type { Band } from '../zoom/use-zoom-gestures'
 import { ZoomBand } from '../zoom/zoom-axis'
-import { placeBars, type BarTone, type Lane } from './pack-lanes'
+import { placeBars, type Lane } from './pack-lanes'
 
 const BAR = 8
 const GAP = 2
 const PADDING = 8
-
-const TONES: Record<BarTone, string> = {
-  ok: 'bg-chart-series',
-  warning: 'bg-chart-warning',
-  critical: 'bg-chart-critical',
-}
 
 export interface Hover {
   entry: Entry
@@ -78,7 +73,7 @@ export function LaneRow({ lane, pages, scale, width, band, selectedId, onHover }
                   onMouseLeave={() => onHover(null)}
                   className={cn(
                     'absolute rounded-l-[1px] rounded-r-[3px] outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring',
-                    TONES[bar.tone],
+                    SERIES_FILL[bar.series],
                     bar.entry.id === selectedId && 'z-1 ring-2 ring-foreground',
                   )}
                   style={{ top: PADDING + r * (BAR + GAP), height: BAR, left: bar.left, width: bar.width }}

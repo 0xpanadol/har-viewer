@@ -43,6 +43,7 @@
 
   --chart-neutral: oklch(0.8 0.012 286);
   --chart-series: #2a78d6;
+  --chart-success: #1baf7a;
   --chart-warning: #fab219;
   --chart-critical: #d03b3b;
   --chart-grid: oklch(0.93 0.004 286);
@@ -97,6 +98,7 @@
 
   --chart-neutral: oklch(0.42 0.012 286);
   --chart-series: #3987e5;
+  --chart-success: #1baf7a;
   --chart-warning: #fab219;
   --chart-critical: #d03b3b;
   --chart-grid: oklch(1 0 0 / 0.06);
@@ -154,6 +156,7 @@
 
   --color-chart-neutral: var(--chart-neutral);
   --color-chart-series: var(--chart-series);
+  --color-chart-success: var(--chart-success);
   --color-chart-warning: var(--chart-warning);
   --color-chart-critical: var(--chart-critical);
   --color-chart-grid: var(--chart-grid);

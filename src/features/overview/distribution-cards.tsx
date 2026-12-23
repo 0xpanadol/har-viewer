@@ -1,8 +1,7 @@
 import { Card, Legend, Meter } from '@/components/charts'
-import { STATUS_DOT, STATUS_SERIES } from '@/components/status-colors'
+import { ENTRY_SERIES, STATUS_DOT } from '@/components/status-colors'
 import { computeFacets, STATUS_LABELS } from '@/har/facets'
 import { groupEntries, seriesOf } from '@/har/metrics'
-import { statusGroup } from '@/har/parse'
 import type { Entry, StatusGroup } from '@/har/types'
 import { cn } from '@/lib/cn'
 import { formatBytes, formatNumber, formatPercent } from '@/lib/format'
@@ -10,16 +9,10 @@ import { formatBytes, formatNumber, formatPercent } from '@/lib/format'
 export function StatusCard({ entries }: { entries: readonly Entry[] }) {
   const statuses = computeFacets(entries).statuses
   const total = entries.length || 1
-  const pendingCount = entries.filter((e) => e.pending).length
-  const series = [
-    ...(pendingCount > 0
-      ? [{ key: 'pending', label: 'Pending', swatch: 'bg-subtle-foreground/60', count: pendingCount }]
-      : []),
-    ...STATUS_SERIES.map((s) => ({
-      ...s,
-      count: entries.filter((e) => !e.pending && seriesOf(statusGroup(e.status)) === s.key).length,
-    })),
-  ].filter((s) => s.count > 0)
+  const series = ENTRY_SERIES.map((s) => ({
+    ...s,
+    count: entries.filter((e) => seriesOf(e) === s.key).length,
+  })).filter((s) => s.count > 0)
   return (
     <Card title="Status codes" description="Share of responses by class">
       <div className="flex flex-col gap-3 p-4">
