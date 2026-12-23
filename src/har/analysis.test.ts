@@ -202,10 +202,34 @@ describe('detectIssues', () => {
     expect(byId(checks, 'mixed').items).toHaveLength(1)
   })
 
+  it('finds requests with a token that had expired', () => {
+    const start = entry(0).startTime
+    const token = (expires: number) =>
+      [{ alg: 'none' }, { exp: expires / 1000 }]
+        .map((o) => btoa(JSON.stringify(o)).replace(/=+$/, ''))
+        .join('.') + '.'
+    const request = (id: number, name: string, value: string) => {
+      const e = entry(id)
+      e.raw.request.headers = [{ name, value }]
+      return e
+    }
+    const checks = detectIssues([
+      request(0, 'authorization', `Bearer ${token(start - 300_000)}`),
+      request(1, 'authorization', `Bearer ${token(start + 300_000)}`),
+      request(2, 'Cookie', `session=${token(start - 300_000)}`),
+      request(3, 'x-auth', token(start - 60_000)),
+    ])
+    expect(byId(checks, 'tokens').items.map(({ entries, metric }) => [entries[0]!.id, metric])).toEqual([
+      [0, 'for 5 minutes'],
+      [3, 'for 60 seconds'],
+    ])
+  })
+
   it('finds issues in the sample capture', () => {
     const checks = detectIssues(toEntries(createSampleLog()))
     expect(byId(checks, 'errors').items.length).toBeGreaterThanOrEqual(3)
     expect(byId(checks, 'redirects').items).toHaveLength(1)
+    expect(byId(checks, 'tokens').items).not.toHaveLength(0)
   })
 })
 

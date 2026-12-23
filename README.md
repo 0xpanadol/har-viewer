@@ -26,7 +26,8 @@ Browser DevTools are great until you need to share a network capture, dig throug
 
 **Inspect**
 
-- **Inspector** — headers, payload (JSON, GraphQL, form, multipart, XML and more, laid out and in color, with what was sent below it), response, cookies (with URL/base64 decoding), timing and raw JSON, plus WebSocket messages.
+- **Inspector** — headers, payload (JSON, GraphQL, form, multipart, XML and more, laid out and in color, with what was sent below it), response, cookies, timing and raw JSON, plus WebSocket messages.
+- **Tokens and encoded values** — a JWT shows who it is for and whether it had expired when it was sent, right below the header, cookie, form field, query parameter, body or WebSocket message that has it. Open it for its dates, claims and header. URL-encoded and base64 values are decoded in place as well, and so is the name and password of basic authentication.
 - **Response viewer** — minified JavaScript, CSS, HTML, XML, GraphQL and JSON laid out to be read, or as it was sent. Blocks, elements and lists fold away, JSON shows the path of what you point at, and even a file of several megabytes opens in about a second. Line numbers, wrapping, image previews, copy and download.
 - **Find in request** — `⌘/Ctrl F` searches across the inspector with match count and next/previous navigation. Finds text in all of a response, also in what is folded away, and minified snippets in the formatted code.
 - **Timing breakdown** — each phase (queued, DNS, connect, TLS, send, TTFB, download) drawn where it happened.
@@ -37,7 +38,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Waterfall** — every phase for every request, with DOMContentLoaded and Load markers. Each page has a time scale of its own, so a short load stays readable in a long capture.
 - **Timeline** — per-domain lanes that show concurrency, below the pages that were open at the time.
 - **Overview** — for the whole capture or one page: totals, load times page by page, status and content-type breakdowns, a group-by pivot table, caching in the browser and on the CDN, compression, protocol and average-timing insights, slowest and largest requests.
-- **Issues** — automated checks for failed and interrupted requests, GraphQL errors, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
+- **Issues** — automated checks for failed and interrupted requests, GraphQL errors, expired tokens, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
 - **Initiators** — the “who requested what” tree from `_initiator` data, the call stacks in it, or Referer headers.
 - **Compare** — load a second HAR, or pick one of your recent captures, to see what broke, got fixed, faster, slower, added, removed or called more often, and which endpoints answer with something else. Open any of them to see exactly what, and step through the rest with `J` / `K`.
 - **Request diff** — two requests next to each other: status, query, headers, and the request and response body line by line, with the changed words marked. JSON, scripts, styles, markup, forms and GraphQL queries are laid out first, so minified files can be compared too; unchanged parts fold away and say where in the JSON you are. Pictures are shown side by side. Copy any difference as a patch.
@@ -106,8 +107,8 @@ HAR files can contain cookies and tokens — use **Sanitized HAR** export before
 src/
   app/              App root: session restore, theme, drag & drop, global shortcuts
   har/              Pure domain logic — parsing, pages, filtering, search, metrics, issues,
-    export/         compare, initiators, failures, caching, GraphQL, and exporters (HAR, CSV, Postman,
-                    snippets). Unit-tested.
+    export/         compare, initiators, failures, caching, GraphQL, tokens, and exporters (HAR, CSV,
+                    Postman, snippets). Unit-tested.
   store/            Zustand slices (capture, filters, selection, UI) + memoized selectors
   services/         Side effects: worker parsing, saved captures (IndexedDB), exports, replay, URL state
   workers/          Web Workers that parse HAR files, and format and color code

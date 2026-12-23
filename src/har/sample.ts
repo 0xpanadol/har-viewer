@@ -38,11 +38,34 @@ interface Spec {
 const ORIGIN = 'https://shop.example.com'
 const CDN = 'https://cdn.example-static.net'
 const API = 'https://api.example.com'
+const AUTH = 'https://auth.example.com'
 const START = Date.parse('2026-03-03T06:57:35.120Z')
+
+/** Tokens can only be 15 minutes old. The one that the page starts with is too old by then. */
+const TOKEN_SECONDS = 900
+const FIRST_TOKEN_AT = START / 1000 - 1080
+const REFRESH_AT = 2250
 
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect width="120" height="40" rx="8" fill="#5b4fe0"/><text x="60" y="26" font-family="system-ui" font-size="16" font-weight="700" text-anchor="middle" fill="#fff">shop</text></svg>`
 
 const json = (value: unknown) => JSON.stringify(value)
+
+/** A JWT for the visitor, with a signature that is made up. */
+function accessToken(issuedAt: number): string {
+  const header = { alg: 'RS256', typ: 'JWT', kid: 'shop-2026-01' }
+  const claims = {
+    iss: 'https://auth.example.com/',
+    aud: 'https://api.example.com',
+    sub: 'usr_8f3ab19d',
+    email: 'alex@example.com',
+    scope: 'cart:write orders:read',
+    iat: Math.floor(issuedAt),
+    exp: Math.floor(issuedAt) + TOKEN_SECONDS,
+  }
+  return [json(header), json(claims), 'not a real signature']
+    .map((part) => btoa(part).replace(/=+$/, ''))
+    .join('.')
+}
 
 /** What Chrome gives each type of resource. */
 const PRIORITIES: ReadonlyArray<[RegExp, string]> = [
@@ -225,6 +248,25 @@ function specs(): Spec[] {
       at: 1890,
       wait: 131,
       body: json({ id: 'cart_7Qx2', items: [], subtotal: { amount: 0, currency: 'USD' } }),
+      initiator: `${CDN}/assets/app.7d1e.js`,
+    },
+    {
+      method: 'POST',
+      url: `${AUTH}/oauth/token`,
+      mime: 'application/json',
+      size: 540,
+      at: REFRESH_AT,
+      wait: 118,
+      body: json({
+        access_token: accessToken(START / 1000 + REFRESH_AT / 1000),
+        token_type: 'Bearer',
+        expires_in: TOKEN_SECONDS,
+      }),
+      request: {
+        mime: 'application/x-www-form-urlencoded',
+        text: 'grant_type=refresh_token&client_id=shop-web&refresh_token=rt_5kq0w8v1n2',
+      },
+      connect: true,
       initiator: `${CDN}/assets/app.7d1e.js`,
     },
     {
@@ -415,8 +457,13 @@ function buildEntry(spec: Spec, rand: () => number): HarEntry {
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36',
     },
     ...(spec.initiator ? [{ name: 'referer', value: spec.initiator }] : []),
-    ...(url.host === 'api.example.com'
-      ? [{ name: 'authorization', value: 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbm9uIn0.sig' }]
+    ...(url.origin === API && method !== 'OPTIONS'
+      ? [
+          {
+            name: 'authorization',
+            value: `Bearer ${accessToken(spec.at > REFRESH_AT ? (START + REFRESH_AT) / 1000 : FIRST_TOKEN_AT)}`,
+          },
+        ]
       : []),
     ...(spec.request ? [{ name: 'content-type', value: spec.request.mime }] : []),
   ]

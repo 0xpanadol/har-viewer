@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAgo, formatMoment } from './format'
+import { formatAgo, formatMoment, formatSpan } from './format'
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
@@ -19,6 +19,21 @@ describe('formatAgo', () => {
     [800 * DAY, '2 years ago'],
   ])('puts %i ms into words', (passed, text) => {
     expect(formatAgo(0, passed)).toBe(text)
+  })
+})
+
+describe('formatSpan', () => {
+  it.each([
+    [1000, '1 second'],
+    [119_999, '119 seconds'],
+    [2 * MINUTE, '2 minutes'],
+    [90 * MINUTE, '90 minutes'],
+    [36 * 60 * MINUTE, '36 hours'],
+    [30 * DAY, '30 days'],
+    [365 * DAY, '11 months'],
+    [3653 * DAY, '10 years'],
+  ])('puts %i ms into words', (ms, text) => {
+    expect(formatSpan(ms)).toBe(text)
   })
 })
 

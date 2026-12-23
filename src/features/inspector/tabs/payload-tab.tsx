@@ -3,6 +3,7 @@ import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
+import { decodeHint } from '@/har/decode'
 import { graphQlRequests } from '@/har/graphql'
 import type { Entry } from '@/har/types'
 import { formatBytes } from '@/lib/format'
@@ -45,11 +46,12 @@ export function PayloadTab({ entry }: { entry: Entry }) {
               name: p.name,
               value: p.fileName ? `📎 ${p.fileName}` : p.value,
             }))}
-            decode
+            hint={decodeHint}
+            sentAt={entry.startTime}
           />
         </Section>
       )}
-      {text && <PayloadBody text={text} mimeType={mimeType} open={open} />}
+      {text && <PayloadBody text={text} mimeType={mimeType} sentAt={entry.startTime} open={open} />}
     </>
   )
 }

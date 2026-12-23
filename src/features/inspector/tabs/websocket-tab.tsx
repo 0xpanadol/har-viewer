@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { Code } from '@/components/code-block'
 import { matchesQuery, MIN_QUERY, useFindQuery } from '@/components/find-query'
 import { Highlight } from '@/components/highlight'
+import { TokenList } from '@/components/token-list'
 import { SegmentedControl, SegmentedItem } from '@/components/ui/tabs'
 import { detectLanguage } from '@/har/body'
+import { findTokens } from '@/har/jwt'
 import type { Entry, WebSocketMessage } from '@/har/types'
 import { useSource } from '@/hooks/use-source'
 import { cn } from '@/lib/cn'
@@ -18,6 +20,7 @@ function MessageRow({ message, start }: { message: WebSocketMessage; start: numb
   const { source } = useSource(
     open ? { text: data, language: detectLanguage('', data), layout: 'formatted' } : null,
   )
+  const tokens = open ? findTokens(data) : []
   const sent = message.type === 'send'
   return (
     <li className="border-b border-border/60">
@@ -38,6 +41,11 @@ function MessageRow({ message, start }: { message: WebSocketMessage; start: numb
           {open && source ? <Code source={source} /> : <Highlight text={data} />}
         </span>
       </button>
+      {tokens.length > 0 && (
+        <div className="px-3 pb-1.5">
+          <TokenList tokens={tokens} sentAt={message.time * 1000} />
+        </div>
+      )}
     </li>
   )
 }

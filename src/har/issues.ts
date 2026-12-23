@@ -1,7 +1,9 @@
+import { formatSpan } from '@/lib/format'
 import { groupBy } from '@/lib/group-by'
 import { requestBodyText } from './body'
 import { failureReason, shortReason } from './failure'
 import { findHeader } from './headers'
+import { findTokens, tokenState, type Token } from './jwt'
 import type { Entry } from './types'
 
 export type IssueSeverity = 'critical' | 'warning' | 'info'
@@ -50,6 +52,24 @@ function graphQlErrors(entries: readonly Entry[]): IssueItem[] {
   return entries
     .filter((e) => hasGoodStatus(e) && e.operation && e.error && !failureReason(e.raw))
     .map((e) => single(e, e.error))
+}
+
+/** Cookies aren't looked at, because browsers send all there are, whether the server cares or not. */
+function expiredTokens(entries: readonly Entry[]): IssueItem[] {
+  // A page sends the same token with most of its requests.
+  const known = new Map<string, Token[]>()
+  const tokensIn = (value: string) => {
+    const tokens = known.get(value) ?? findTokens(value)
+    known.set(value, tokens)
+    return tokens
+  }
+  return entries.flatMap((e) => {
+    const expired = (e.raw.request?.headers ?? [])
+      .filter(({ name }) => name.toLowerCase() !== 'cookie')
+      .flatMap(({ value }) => tokensIn(value))
+      .find((token) => tokenState(token, e.startTime) === 'expired')
+    return expired ? [single(e, `for ${formatSpan(e.startTime - expired.times.expires!)}`)] : []
+  })
 }
 
 function slowTtfb(entries: readonly Entry[]): IssueItem[] {
@@ -188,6 +208,13 @@ const CHECKS: CheckDefinition[] = [
     severity: 'warning',
     run: interrupted,
     description: 'The server answered, but the response broke off or was canceled before all of it arrived.',
+  },
+  {
+    id: 'tokens',
+    title: 'Expired tokens',
+    severity: 'warning',
+    run: expiredTokens,
+    description: 'The JWT in the headers had already expired when the request was sent.',
   },
   {
     id: 'ttfb',

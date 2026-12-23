@@ -1,19 +1,13 @@
 import { formatJson, parseJson } from './json'
 import type { HarContent } from './types'
 
-const PRINTABLE = /^[\x20-\x7E\r\n\t]+$/
+const PRINTABLE = /^[\P{Cc}\r\n\t]+$/u
 const BASE64_TOKEN = /^[A-Za-z0-9+/=_-]{20,}$/
+const BASIC = /^Basic\s+([A-Za-z0-9+/=]+)$/i
 
-export function tryDecodeBase64(text: string): string | null {
-  try {
-    return atob(text.replace(/-/g, '+').replace(/_/g, '/'))
-  } catch {
-    return null
-  }
-}
-
+/** Takes both alphabets, the usual one and the one for addresses. Throws when it isn't base64. */
 export function base64ToBytes(text: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(text)
+  const binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'))
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
   return bytes
@@ -26,11 +20,24 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-/**
- * Returns a human-readable decoding of an opaque value (URL-encoded or base64/JSON),
- * or null when the value is already readable.
- */
-export function decodeHint(value: string): { kind: 'url' | 'base64'; text: string } | null {
+/** The text that base64 stands for, or null when it isn't base64, or not of a text. */
+export function base64ToText(text: string): string | null {
+  try {
+    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(base64ToBytes(text))
+    return PRINTABLE.test(decoded) ? decoded : null
+  } catch {
+    return null
+  }
+}
+
+/** An opaque value in a form that people can read. */
+export interface Hint {
+  kind: 'url' | 'base64'
+  text: string
+}
+
+/** Decodes a value that is URL-encoded or base64. Null when it is already readable, or can't be. */
+export function decodeHint(value: string): Hint | null {
   if (!value) return null
   try {
     const decoded = decodeURIComponent(value.replace(/\+/g, ' '))
@@ -39,13 +46,19 @@ export function decodeHint(value: string): { kind: 'url' | 'base64'; text: strin
     /* malformed escape sequences — fall through to base64 */
   }
   if (BASE64_TOKEN.test(value)) {
-    const decoded = tryDecodeBase64(value)
-    if (decoded && PRINTABLE.test(decoded.slice(0, 120))) {
+    const decoded = base64ToText(value)
+    if (decoded) {
       const json = parseJson(decoded)
       return { kind: 'base64', text: json ? formatJson(json, 0) : decoded }
     }
   }
   return null
+}
+
+/** The name and password in an Authorization header that has them. */
+export function credentialsHint(value: string): Hint | null {
+  const text = base64ToText(BASIC.exec(value)?.[1] ?? '')
+  return text ? { kind: 'base64', text } : null
 }
 
 type Body = Pick<HarContent, 'text' | 'encoding'>
@@ -66,12 +79,10 @@ export function responseBytes({ text = '', encoding }: Body): Uint8Array<ArrayBu
 export function responseText(content: Body | undefined): string {
   if (!content?.text) return ''
   if (content.encoding !== 'base64') return content.text
-  const decoded = tryDecodeBase64(content.text)
-  if (decoded === null) return content.text
   try {
     return new TextDecoder().decode(base64ToBytes(content.text))
   } catch {
-    return decoded
+    return content.text
   }
 }
 

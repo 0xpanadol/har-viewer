@@ -58,6 +58,21 @@ export function formatMoment(time: number, now = Date.now()): string {
   return (isThisYear ? dayFormat : dateFormat).format(time)
 }
 
+const SPAN_UNITS = [
+  ['second', 1000, 120],
+  ['minute', 60_000, 120],
+  ['hour', 3_600_000, 48],
+  ['day', 86_400_000, 60],
+  ['month', 2_629_800_000, 24],
+  ['year', 31_557_600_000, Infinity],
+] as const
+
+/** "45 seconds", "90 minutes", "30 days" */
+export function formatSpan(ms: number): string {
+  const [unit, length] = SPAN_UNITS.find(([, length, most]) => ms / length < most)!
+  return pluralize(Math.floor(ms / length), unit)
+}
+
 const agoFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 const AGO_UNITS = [
   ['minute', 60_000, 60],

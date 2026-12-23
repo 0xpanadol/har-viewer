@@ -3,7 +3,10 @@ import { Code, CodeBlock, CodeScroller } from '@/components/code-block'
 import { Highlight } from '@/components/highlight'
 import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
+import { TokenList } from '@/components/token-list'
 import { detectLanguage, formBoundary, isForm } from '@/har/body'
+import { decodeHint } from '@/har/decode'
+import { findTokens } from '@/har/jwt'
 import { prepareSource } from '@/har/source'
 import type { Language } from '@/lib/code/scan'
 import { formatBytes } from '@/lib/format'
@@ -13,6 +16,19 @@ function RawBody({ text }: { text: string }) {
   return (
     <Section title="Raw body" defaultOpen={false}>
       <CodeBlock content={text} language="text" />
+    </Section>
+  )
+}
+
+/** The tokens somewhere in a body, if there are any. */
+function Tokens({ text, sentAt }: { text: string; sentAt: number }) {
+  const tokens = findTokens(text)
+  if (!tokens.length) return null
+  return (
+    <Section title="Tokens in the body" count={tokens.length}>
+      <div className="px-3">
+        <TokenList tokens={tokens} sentAt={sentAt} />
+      </div>
     </Section>
   )
 }
@@ -80,14 +96,22 @@ const TITLES: Record<Language, string> = {
 interface PayloadBodyProps {
   text: string
   mimeType: string
+  sentAt: number
   /** Whether to show it right away. */
   open: boolean
 }
 
 /** Picks the most useful rendering for a request body based on its type and shape. */
-export function PayloadBody({ text, mimeType, open }: PayloadBodyProps) {
+export function PayloadBody({ text, mimeType, sentAt, open }: PayloadBodyProps) {
   const boundary = formBoundary(mimeType)
-  if (boundary) return <Multipart text={text} boundary={boundary} open={open} />
+  if (boundary) {
+    return (
+      <>
+        <Multipart text={text} boundary={boundary} open={open} />
+        <Tokens text={text} sentAt={sentAt} />
+      </>
+    )
+  }
 
   const language = detectLanguage(mimeType, text)
   if (isForm(mimeType) && language === 'text' && text.includes('=')) {
@@ -95,7 +119,7 @@ export function PayloadBody({ text, mimeType, open }: PayloadBodyProps) {
     return (
       <>
         <Section title="Form data" count={fields.length} defaultOpen={open}>
-          <KeyValueList items={fields} decode />
+          <KeyValueList items={fields} hint={decodeHint} sentAt={sentAt} />
         </Section>
         <RawBody text={text} />
       </>
@@ -107,6 +131,7 @@ export function PayloadBody({ text, mimeType, open }: PayloadBodyProps) {
       <Section title={TITLES[language]} defaultOpen={open}>
         <CodeBlock content={text} language={language} />
       </Section>
+      <Tokens text={text} sentAt={sentAt} />
       {language !== 'text' && <RawBody text={text} />}
     </>
   )

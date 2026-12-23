@@ -78,7 +78,7 @@ function Answer({ entry, note }: { entry: Entry; note?: ReactNode }) {
           <ResponseTab entry={entry} />
         </TabsContent>
         <TabsContent value="headers" className="h-full overflow-y-auto py-2 outline-none">
-          <KeyValueList items={headers} className="px-2" />
+          <KeyValueList items={headers} sentAt={entry.startTime} className="px-2" />
           {note && <p className="px-5 pt-3 text-xs text-muted-foreground">{note}</p>}
         </TabsContent>
       </FindArea>

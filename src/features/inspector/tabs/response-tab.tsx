@@ -43,6 +43,7 @@ export function ResponseTab({ entry }: { entry: Entry }) {
       text={text}
       language={detectLanguage(mime, text, entry.url)}
       size={content.size}
+      sentAt={entry.startTime}
       picture={/^image\//i.test(mime) ? content : undefined}
       onDownload={download}
     />

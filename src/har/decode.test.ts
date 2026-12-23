@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeHint, responseBytes, responseText } from './decode'
+import { base64ToText, credentialsHint, decodeHint, responseBytes, responseText } from './decode'
 import { responseFileName } from './file-name'
 import { entry } from './test-utils'
 
@@ -26,7 +26,35 @@ describe('responseText', () => {
   })
 })
 
+describe('base64ToText', () => {
+  it('reads both alphabets, with and without padding', () => {
+    expect(base64ToText('Wm/Dqz8+')).toBe('Zoë?>')
+    expect(base64ToText('Wm_Dqz8-')).toBe('Zoë?>')
+    expect(base64ToText('Wm8')).toBe('Zo')
+  })
+
+  it('has nothing for what isn’t base64, or not of a text', () => {
+    for (const text of ['', 'a', 'no base64!', btoa('\xff\xfe'), btoa('a\0b')])
+      expect(base64ToText(text)).toBeNull()
+  })
+})
+
+describe('credentialsHint', () => {
+  it('reads the name and password of basic authentication', () => {
+    expect(credentialsHint('Basic YWRhOnPDqWNyZXQ=')).toEqual({ kind: 'base64', text: 'ada:sécret' })
+    expect(credentialsHint('Basic realm="Staging"')).toBeNull()
+    expect(credentialsHint('Bearer YWRhOnNlY3JldA==')).toBeNull()
+  })
+})
+
 describe('decodeHint', () => {
+  it('reads base64 with letters of any alphabet', () => {
+    expect(decodeHint('eyJuYW1lIjoiWm/DqyDml6XmnKwifQ==')).toEqual({
+      kind: 'base64',
+      text: '{"name":"Zoë 日本"}',
+    })
+  })
+
   it('keeps long numbers in base64 JSON', () => {
     expect(decodeHint(btoa('{ "sub": 12345678901234567890 }'))).toEqual({
       kind: 'base64',

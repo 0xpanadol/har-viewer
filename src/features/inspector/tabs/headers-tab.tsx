@@ -2,6 +2,7 @@ import { CopyButton } from '@/components/copy-button'
 import { KeyValueList, type KeyValue } from '@/components/key-value-list'
 import { Section } from '@/components/section'
 import { cacheDetail } from '@/har/cache'
+import { credentialsHint, decodeHint } from '@/har/decode'
 import { operationText } from '@/har/graphql'
 import { initiatorDetail } from '@/har/initiators'
 import { KIND_LABELS } from '@/har/kind'
@@ -48,18 +49,18 @@ export function HeadersTab({ entry }: { entry: Entry }) {
         count={responseHeaders.length}
         actions={<CopyButton value={() => asText(responseHeaders)} label="Copy response headers" />}
       >
-        <KeyValueList items={responseHeaders} />
+        <KeyValueList items={responseHeaders} sentAt={entry.startTime} />
       </Section>
       <Section
         title="Request headers"
         count={requestHeaders.length}
         actions={<CopyButton value={() => asText(requestHeaders)} label="Copy request headers" />}
       >
-        <KeyValueList items={requestHeaders} />
+        <KeyValueList items={requestHeaders} hint={credentialsHint} sentAt={entry.startTime} />
       </Section>
       {queryString.length > 0 && (
         <Section title="Query string parameters" count={queryString.length}>
-          <KeyValueList items={queryString} decode />
+          <KeyValueList items={queryString} hint={decodeHint} sentAt={entry.startTime} />
         </Section>
       )}
     </>

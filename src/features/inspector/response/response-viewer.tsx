@@ -22,6 +22,7 @@ import { useAppStore } from '@/store'
 import { ImagePreview } from './image-preview'
 import { JsonPlace } from './json-place'
 import { SourceView } from './source-view'
+import { TokensButton } from './tokens-button'
 import { useFolds, type Folding } from './use-folds'
 import { ViewerToolbar } from './viewer-toolbar'
 
@@ -93,13 +94,15 @@ interface ResponseViewerProps {
   language: Language
   /** In bytes, or not known if that isn't above zero. */
   size: number
+  /** When the request was sent, or zero. */
+  sentAt: number
   /** What the text is a picture of, if it is one. */
   picture?: HarContent
   onDownload: () => void
 }
 
 /** A body as text, laid out to be easy to read, or as the picture that it describes. */
-export function ResponseViewer({ text, language, size, picture, onDownload }: ResponseViewerProps) {
+export function ResponseViewer({ text, language, size, sentAt, picture, onDownload }: ResponseViewerProps) {
   const [view, setView] = useState<View>(picture ? 'picture' : 'source')
   const [measured, setMeasured] = useState('')
 
@@ -186,6 +189,7 @@ export function ResponseViewer({ text, language, size, picture, onDownload }: Re
                 </Tooltip>
               </>
             )}
+            <TokensButton text={text} sentAt={sentAt} />
           </>
         )}
       </ViewerToolbar>
