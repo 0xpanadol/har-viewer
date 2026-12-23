@@ -192,7 +192,7 @@ function ChangedList({ changed, captures }: ChangedListProps) {
             {kinds.map((k) => (
               <SegmentedItem key={k} value={k}>
                 {CHANGE_LABELS[k]}
-                <span className="font-normal tabular opacity-65">
+                <span className="font-normal tabular opacity-85">
                   {formatNumber(changed.filter((c) => c.kinds.has(k)).length)}
                 </span>
               </SegmentedItem>

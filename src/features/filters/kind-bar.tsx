@@ -111,7 +111,7 @@ function KindButton({ kind, count, picked, others, hidden }: KindButtonProps) {
             className={cn(button, hidden && 'text-subtle-foreground line-through decoration-danger')}
           >
             {label}
-            <span className="hidden font-normal tabular opacity-65 @2xl:inline">{formatNumber(count)}</span>
+            <span className="hidden font-normal tabular opacity-85 @2xl:inline">{formatNumber(count)}</span>
           </Toolbar.Button>
         </ContextMenuTrigger>
       </Tooltip>
