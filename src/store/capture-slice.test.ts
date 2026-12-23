@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { harEntry } from '@/har/test-utils'
+import type { HarEntry } from '@/har/types'
 import { createCaptureSlice } from './capture-slice'
 import { createFilterSlice } from './filter-slice'
 import { createSelectionSlice } from './selection-slice'
+import { selectValidation } from './selectors'
 import type { AppState } from './types'
 import { createUiSlice } from './ui-slice'
 
@@ -37,6 +39,41 @@ function createTestStore() {
     ),
   )
 }
+
+function openTestCapture(entries: HarEntry[], ids?: number[]) {
+  const useTestStore = createTestStore()
+  const log = { version: '1.2', creator: { name: 'test', version: '1.0' }, entries }
+  useTestStore.getState().openCapture({ log, fileName: 'test.har', ids, restore: ids !== undefined })
+  return useTestStore
+}
+
+describe('validation', () => {
+  const flaggedIds = (store: ReturnType<typeof openTestCapture>) =>
+    selectValidation(store.getState()).map((issue) => issue.entryId)
+
+  it('points at the right request after a session with deletions is restored', () => {
+    const store = openTestCapture([harEntry(), harEntry({ url: '' })], [5, 9])
+    expect(flaggedIds(store)).toEqual([9])
+  })
+
+  it('follows deletions and undo', () => {
+    const store = openTestCapture([harEntry(), harEntry({ url: '' })])
+    expect(flaggedIds(store)).toEqual([1])
+    store.getState().removeEntries([1], null)
+    expect(flaggedIds(store)).toEqual([])
+    store.getState().undoRemove()
+    expect(flaggedIds(store)).toEqual([1])
+  })
+
+  it('returns a stable reference and skips live streams', () => {
+    const store = openTestCapture([harEntry({ url: '' })])
+    expect(selectValidation(store.getState())).toBe(selectValidation(store.getState()))
+    store.getState().openLive({ label: 'Live Test' })
+    store.getState().upsertLiveEntries([{ id: 1, entry: harEntry({ url: '' }) }])
+    expect(flaggedIds(store)).toEqual([])
+    expect(selectValidation(store.getState())).toBe(selectValidation(store.getState()))
+  })
+})
 
 describe('capture-slice live entry upserts', () => {
   it('preserves existing _webSocketMessages when updated entry omits them', () => {

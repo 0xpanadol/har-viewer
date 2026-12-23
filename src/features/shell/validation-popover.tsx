@@ -3,12 +3,13 @@ import { Badge } from '@/components/ui/badge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/cn'
 import { useAppStore } from '@/store'
+import { selectValidation } from '@/store/selectors'
 
 const LIMIT = 100
 
-/** Structural HAR problems found on load — informational, never blocking. */
+/** Structural HAR problems in the capture — informational, never blocking. */
 export function ValidationPopover() {
-  const issues = useAppStore((s) => s.validation)
+  const issues = useAppStore(selectValidation)
   const inspect = useAppStore((s) => s.inspect)
   if (!issues.length) return null
   const errors = issues.filter((i) => i.level === 'error').length

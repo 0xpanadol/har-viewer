@@ -1,7 +1,7 @@
-import type { HarLog, ValidationIssue } from './types'
+import type { Entry, HarLog, ValidationIssue } from './types'
 
-/** Structural sanity checks run on load; surfaced in the file menu, never blocking. */
-export function validateHar(log: HarLog): ValidationIssue[] {
+/** Structural sanity checks on the log and its current entries; surfaced in the header, never blocking. */
+export function validateHar(log: HarLog, entries: readonly Entry[]): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   const push = (entryId: number | null, level: ValidationIssue['level'], message: string) =>
     issues.push({ entryId, level, message })
@@ -9,22 +9,22 @@ export function validateHar(log: HarLog): ValidationIssue[] {
   if (!log.version) push(null, 'warning', 'Missing HAR version field')
   if (!log.creator) push(null, 'warning', 'Missing HAR creator field')
 
-  log.entries.forEach((e, i) => {
-    if (!e.request?.url) push(i, 'error', 'Missing request URL')
-    if (!e.request?.method) push(i, 'warning', 'Missing request method')
-    if (!e.startedDateTime) push(i, 'warning', 'Missing startedDateTime')
-    if (!e.timings) push(i, 'warning', 'Missing timings data')
-    if (e.time !== undefined && e.time < 0) push(i, 'warning', `Negative time: ${e.time}`)
+  for (const { id, raw: e } of entries) {
+    if (!e.request?.url) push(id, 'error', 'Missing request URL')
+    if (!e.request?.method) push(id, 'warning', 'Missing request method')
+    if (!e.startedDateTime) push(id, 'warning', 'Missing startedDateTime')
+    if (!e.timings) push(id, 'warning', 'Missing timings data')
+    if (e.time !== undefined && e.time < 0) push(id, 'warning', `Negative time: ${e.time}`)
     if (e.response?.bodySize !== undefined && e.response.bodySize < -1) {
-      push(i, 'warning', `Negative body size: ${e.response.bodySize}`)
+      push(id, 'warning', `Negative body size: ${e.response.bodySize}`)
     }
     if (e.response?.content?.size !== undefined && e.response.content.size < -1) {
-      push(i, 'warning', `Negative content size: ${e.response.content.size}`)
+      push(id, 'warning', `Negative content size: ${e.response.content.size}`)
     }
     if (e.response?.status === 0 && !e.response.statusText) {
-      push(i, 'warning', 'Status 0 — request was blocked, aborted or never completed')
+      push(id, 'warning', 'Status 0 — request was blocked, aborted or never completed')
     }
-  })
+  }
 
   return issues
 }

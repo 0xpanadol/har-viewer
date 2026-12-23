@@ -2,7 +2,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { computeFacets } from '@/har/facets'
 import { applyTimeWindow, filterEntries, pinFirst, sortEntries, type FilterCriteria } from '@/har/filter'
 import { detectIssues, issueCount } from '@/har/issues'
-import type { Entry } from '@/har/types'
+import type { Entry, ValidationIssue } from '@/har/types'
+import { validateHar } from '@/har/validate'
 import { memoizeOne } from '@/lib/memo'
 import { useAppStore, type AppState } from './index'
 
@@ -108,6 +109,12 @@ export const selectIssues = (s: AppState) => issues(s.entries)
 
 const issueTotal = memoizeOne(issueCount)
 export const selectIssueCount = (s: AppState) => issueTotal(selectIssues(s))
+
+const NO_VALIDATION: ValidationIssue[] = []
+const validation = memoizeOne(validateHar)
+/** Live entries arrive incomplete by design, so only file captures are validated. */
+export const selectValidation = (s: AppState): ValidationIssue[] =>
+  s.log && s.source !== 'live' ? validation(s.log, s.entries) : NO_VALIDATION
 
 /* ─── Hooks ─── */
 

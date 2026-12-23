@@ -15,6 +15,7 @@ import {
 import { createSampleLog } from './sample'
 import { entry, harEntry } from './test-utils'
 import { phaseSegments } from './timings'
+import { validateHar } from './validate'
 
 describe('parse', () => {
   it('accepts a document or a bare log and rejects non-HAR JSON', () => {
@@ -65,6 +66,25 @@ describe('parse', () => {
     expect(r1).toEqual({ start: e.startTime, end: e.startTime + 50 })
     const e2 = entry(2, { start: 200, time: 30 })
     expect(growRange(r1, e2)).toEqual({ start: e.startTime, end: e2.startTime + 30 })
+  })
+})
+
+describe('validateHar', () => {
+  const log = {
+    version: '1.2',
+    creator: { name: 'test', version: '1.0' },
+    entries: [harEntry(), harEntry({ url: '' })],
+  }
+
+  it('reports problems against entry ids, not positions in the file', () => {
+    expect(validateHar(log, toEntries(log, [4, 9]))).toEqual([
+      { entryId: 9, level: 'error', message: 'Missing request URL' },
+    ])
+  })
+
+  it('reports log-level problems without an entry', () => {
+    const issues = validateHar({ entries: [] }, [])
+    expect(issues.map((i) => i.entryId)).toEqual([null, null])
   })
 })
 

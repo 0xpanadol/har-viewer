@@ -1,7 +1,6 @@
 import { EMPTY_CRITERIA } from '@/har/filter'
 import { captureRange, growRange, toEntries, toEntry } from '@/har/parse'
-import type { CaptureRange, Entry, HarEntry, HarLog, ValidationIssue, WebSocketMessage } from '@/har/types'
-import { validateHar } from '@/har/validate'
+import type { CaptureRange, Entry, HarEntry, HarLog, WebSocketMessage } from '@/har/types'
 import type { SliceCreator } from './types'
 
 const UNDO_LIMIT = 20
@@ -43,7 +42,6 @@ export interface CaptureSlice {
   log: HarLog | null
   entries: Entry[]
   range: CaptureRange
-  validation: ValidationIssue[]
   /** Deletions not yet committed to the saved session. */
   isDirty: boolean
   undoStack: Entry[][]
@@ -81,7 +79,6 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
   log: null,
   entries: [],
   range: { start: 0, end: 0 },
-  validation: [],
   isDirty: false,
   undoStack: [],
   comparison: null,
@@ -100,7 +97,6 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       fileName,
       entries,
       range: captureRange(entries),
-      validation: validateHar(log),
       isDirty: false,
       undoStack: [],
       comparison: null,
@@ -117,7 +113,6 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       fileName: '',
       entries: [],
       range: { start: 0, end: 0 },
-      validation: [],
       isDirty: false,
       undoStack: [],
       comparison: null,
@@ -166,7 +161,6 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       log: { version: '1.2', creator, pages: [], entries: [] },
       entries: [],
       range: { start: 0, end: 0 },
-      validation: [],
       isDirty: false,
       undoStack: [],
       comparison: null,
