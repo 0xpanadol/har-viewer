@@ -18,21 +18,26 @@ import { buildCommands } from './commands'
 
 const REQUEST_RESULTS = 30
 
+const wordsOf = (search: string) => search.toLowerCase().split(/\s+/).filter(Boolean)
+
 /** Every typed word must appear in the item's text or keywords; earlier matches rank higher. */
 function paletteFilter(value: string, search: string, keywords: string[] = []): number {
   const haystack = `${value} ${keywords.join(' ')}`.toLowerCase()
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = wordsOf(search)
   if (!words.every((word) => haystack.includes(word))) return 0
   return 1 - Math.min(haystack.indexOf(words[0] ?? ''), 100) / 200
 }
 
-const requestText = ({ url, operation }: Entry) => (operation ? `${url} ${operationText(operation)}` : url)
+/** What a request is found by, such as "post login 401". */
+const requestText = ({ method, url, operation, status }: Entry) =>
+  `${method} ${url} ${operation ? operationText(operation) : ''} ${status || 'failed'}`
 
 function findRequests(entries: readonly Entry[], search: string): Entry[] {
-  const needle = search.toLowerCase()
+  const words = wordsOf(search)
   const out: Entry[] = []
   for (const e of entries) {
-    if (requestText(e).toLowerCase().includes(needle)) out.push(e)
+    const text = requestText(e).toLowerCase()
+    if (words.every((word) => text.includes(word))) out.push(e)
     if (out.length === REQUEST_RESULTS) break
   }
   return out
@@ -55,7 +60,7 @@ function PaletteBody() {
       <CommandInput
         value={search}
         onValueChange={setSearch}
-        placeholder="Type a command or search requests by URL…"
+        placeholder="Type a command, or find a request: post login 401"
       />
       <CommandList>
         <CommandEmpty>No matching commands or requests.</CommandEmpty>
@@ -84,7 +89,7 @@ function PaletteBody() {
             {requests.map((entry) => (
               <CommandItem
                 key={entry.id}
-                value={`request ${entry.id} ${requestText(entry)}`}
+                value={`${requestText(entry)} ${entry.id}`}
                 onSelect={() => run(() => state.inspect(entry.id))}
               >
                 <MethodLabel method={entry.method} className="w-12 shrink-0" />
