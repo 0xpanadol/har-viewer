@@ -1,6 +1,7 @@
 import { MARKS } from '@/har/annotations'
 import { FACET_KINDS, type FacetKind } from '@/har/facets'
-import { EMPTY_CRITERIA, type FilterCriteria, type SearchScope } from '@/har/filter'
+import { EMPTY_CRITERIA, type FilterCriteria } from '@/har/filter'
+import type { SearchScope } from '@/har/searchable'
 import { useAppStore } from '@/store'
 
 const SCOPES: SearchScope[] = ['url', 'headers', 'body', 'all']

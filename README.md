@@ -20,7 +20,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Kinds of requests** — Fetch/XHR, Doc, CSS, JS, Img and the rest, one click away as in browser dev tools. Works for captures from any browser: what the file doesn't say is worked out from its headers and content.
 - **GraphQL by name** — requests that all go to `/graphql` are listed, sorted, searched, filtered and compared by what they ask for: `mutation AddToCart`. Works for batches, queries in the address, forms and file uploads, stored (persisted) queries and queries without a name. Errors in a response with status 200 are flagged in the list and in Issues.
 - **Faceted filters** — notes and pins, page, status class, method, content type, GraphQL operation and domain with live counts, plus duration and size ranges with quick presets. Show only what you pick, or hide what's in the way (a tracker's domain, a polling URL) from the sidebar, a request's menu or the command palette.
-- **Search** — URL, headers, bodies or everything; regex and invert modes. Matching rows show where the match was (headers, request/response body, cookies).
+- **Search** — URL, headers, bodies or everything, with form fields, cookies and WebSocket messages; regex and invert modes. Finds text that was sent as base64 or URL-encoded too. Matching rows show where the match was, and opening one goes to the tab that has it.
 - **Time histogram** — requests over time, stacked by status. Drag across it to zoom the table into a time window.
 - **Saved views** — name any filter combination and reapply it to any capture. Filters are also encoded in the URL for sharing.
 

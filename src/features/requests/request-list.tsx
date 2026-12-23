@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { isHeading, type ListRow } from '@/har/pages'
-import { bestTabForMatch, cachedMatchLocations } from '@/har/search'
+import { cachedMatchLocations, tabForMatch } from '@/har/search'
 import type { Entry } from '@/har/types'
 import { useAppStore } from '@/store'
 import {
@@ -74,8 +74,9 @@ export function RequestList({ rows, layout }: { rows: ListRow[]; layout: ColumnL
   const { items, height, newRequests, place, beforeFold } = useVirtualRows(rows, ROW_HEIGHT, scrollRef)
 
   const onSelect = (entry: Entry) => {
-    const tab = bestTabForMatch(cachedMatchLocations(entry, query, useRegex))
-    useAppStore.getState().inspect(entry.id, tab ?? undefined)
+    const { scope, inspectorTab, inspect } = useAppStore.getState()
+    const tab = tabForMatch(cachedMatchLocations(entry, query, useRegex), scope, inspectorTab)
+    inspect(entry.id, tab ?? undefined)
   }
 
   const onCheck = (entry: Entry, shiftKey: boolean) => {

@@ -18,6 +18,7 @@ const MATCH_BADGES: ReadonlyArray<[keyof MatchLocations, string, string]> = [
   ['headers', 'H', 'Match in headers'],
   ['requestBody', 'Q', 'Match in request body'],
   ['responseBody', 'R', 'Match in response body'],
+  ['messages', 'M', 'Match in WebSocket messages'],
   ['cookies', 'C', 'Match in cookies'],
 ]
 

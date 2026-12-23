@@ -13,16 +13,17 @@ import { InputGroup } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Toggle } from '@/components/ui/tabs'
 import { Tooltip } from '@/components/ui/tooltip'
-import { isValidRegex, type SearchScope } from '@/har/filter'
+import { isValidRegex } from '@/har/filter'
+import type { SearchScope } from '@/har/searchable'
 import { cn } from '@/lib/cn'
 import { useAppStore } from '@/store'
 
 export const SEARCH_INPUT_ID = 'request-search'
 
 const SCOPES: ReadonlyArray<{ id: SearchScope; label: string; hint: string }> = [
-  { id: 'url', label: 'URL', hint: 'Method, URL, status and type' },
-  { id: 'headers', label: 'Headers', hint: 'Request and response headers' },
-  { id: 'body', label: 'Bodies', hint: 'Request payloads and response bodies' },
+  { id: 'url', label: 'URL', hint: 'What the list shows, and notes' },
+  { id: 'headers', label: 'Headers', hint: 'Of requests and responses, with cookies' },
+  { id: 'body', label: 'Bodies', hint: 'Payloads, responses and WebSocket messages' },
   { id: 'all', label: 'Everything', hint: 'All of the above' },
 ]
 

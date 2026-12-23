@@ -1,13 +1,12 @@
 import { hasMark, NO_MARKS, type Mark, type Marks } from './annotations'
 import { CACHE_LABELS } from './cache'
 import { FACET_KINDS, FACET_VALUES, type FacetKind } from './facets'
-import { operationText } from './graphql'
 import { initiatorLabel } from './initiators'
 import { PRIORITIES } from './priority'
 import { protocolLabel } from './protocol'
+import { PARTS_IN_SCOPE, searchText, type SearchScope } from './searchable'
 import type { Entry } from './types'
 
-export type SearchScope = 'url' | 'headers' | 'body' | 'all'
 export type SortColumn =
   | 'method'
   | 'url'
@@ -74,12 +73,15 @@ export const CRITERIA_KEYS = Object.keys(EMPTY_CRITERIA) as (keyof FilterCriteri
 
 export type Matcher = (haystack: string) => boolean
 
-/** Case-insensitive substring or regex matcher; invalid regex falls back to substring. */
+/**
+ * Case-insensitive substring or regex matcher; invalid regex falls back to substring. In a regex, ^ and
+ * $ also stand for the ends of a line, since headers and bodies are text of several.
+ */
 export function compileMatcher(query: string, useRegex: boolean): Matcher | null {
   if (!query) return null
   if (useRegex) {
     try {
-      const re = new RegExp(query, 'i')
+      const re = new RegExp(query, 'im')
       return (s) => re.test(s)
     } catch {
       /* invalid pattern — treat as plain text */
@@ -98,49 +100,6 @@ export function isValidRegex(query: string): boolean {
   }
 }
 
-const joinPairs = (pairs: { name: string; value: string }[] | undefined) =>
-  (pairs ?? []).map((p) => `${p.name}: ${p.value}`).join('\n')
-
-/** What the list says about a request, apart from its headers and bodies. */
-export const summaryText = (e: Entry): string =>
-  [
-    e.method,
-    e.url,
-    ...(e.operation ? [operationText(e.operation)] : []),
-    e.status,
-    e.statusText,
-    e.error,
-    e.type,
-  ].join(' ')
-
-const haystackCache = new WeakMap<Entry, Partial<Record<SearchScope, string>>>()
-
-/** Text searched for a scope. Cached per entry because building header/body text is costly. */
-export function haystack(entry: Entry, scope: SearchScope): string {
-  let cached = haystackCache.get(entry)
-  if (!cached) {
-    cached = {}
-    haystackCache.set(entry, cached)
-  }
-  const hit = cached[scope]
-  if (hit !== undefined) return hit
-
-  const { request, response } = entry.raw
-  const url = summaryText(entry)
-  const headers = `${joinPairs(request?.headers)}\n${joinPairs(response?.headers)}`
-  const body = `${request?.postData?.text ?? ''}\n${response?.content?.text ?? ''}`
-  const value =
-    scope === 'url'
-      ? url
-      : scope === 'headers'
-        ? headers
-        : scope === 'body'
-          ? body
-          : `${url}\n${headers}\n${body}`
-  cached[scope] = value
-  return value
-}
-
 /** All criteria except the time window — the histogram shows this set so brushing keeps context. */
 export function filterEntries(
   entries: readonly Entry[],
@@ -148,10 +107,12 @@ export function filterEntries(
   marks: Marks = NO_MARKS,
 ): Entry[] {
   const matcher = compileMatcher(c.query, c.useRegex)
+  const parts = PARTS_IN_SCOPE[c.scope]
   // A note belongs to what the list says about a request.
-  const inNotes = c.scope === 'url' || c.scope === 'all'
+  const inNotes = parts.includes('summary')
   const matches = (e: Entry) =>
-    matcher!(haystack(e, c.scope)) || (inNotes && e.id in marks.notes && matcher!(marks.notes[e.id]!.text))
+    parts.some((part) => matcher!(searchText(e, part))) ||
+    (inNotes && e.id in marks.notes && matcher!(marks.notes[e.id]!.text))
   const facets = FACET_KINDS.map((kind) => ({
     valueOf: FACET_VALUES[kind],
     picked: new Set(c[kind]),

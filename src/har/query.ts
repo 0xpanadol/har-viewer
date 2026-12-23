@@ -17,6 +17,9 @@ function decode(text: string): string {
   }
 }
 
+/** An address or a URL-encoded form as people would write it. For reading only: it can't be sent. */
+export const decodeParts = (text: string) => (/[%+]/.test(text) ? text.replace(/[^/?#&=]+/g, decode) : text)
+
 /** The fields of a query string or a URL-encoded form. */
 export function parseQuery(text: string): Field[] {
   return text

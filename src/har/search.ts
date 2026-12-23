@@ -1,41 +1,49 @@
-import { compileMatcher, summaryText } from './filter'
+import { compileMatcher } from './filter'
+import { PARTS_IN_SCOPE, searchText, type SearchPart, type SearchScope } from './searchable'
 import type { Entry } from './types'
 
-export interface MatchLocations {
-  url: boolean
-  headers: boolean
-  requestBody: boolean
-  responseBody: boolean
-  cookies: boolean
-}
+/** Which parts of a request have what a search is for. */
+export type MatchLocations = Readonly<Record<SearchPart, boolean>>
 
 export type InspectorTab = 'headers' | 'payload' | 'response' | 'cookies' | 'timing' | 'raw' | 'websocket'
-
-const pairs = (list: { name: string; value: string }[] | undefined) =>
-  (list ?? []).map((p) => `${p.name} ${p.value}`).join(' ')
 
 /** Where a query matches inside one entry — drives the row match badges and tab auto-selection. */
 export function matchLocations(entry: Entry, query: string, useRegex: boolean): MatchLocations | null {
   const test = query.length >= 2 ? compileMatcher(query, useRegex) : null
   if (!test) return null
-  const { request, response } = entry.raw
+  const has = (part: SearchPart) => test(searchText(entry, part))
   return {
-    url: test(summaryText(entry)),
-    headers: test(`${pairs(request?.headers)} ${pairs(response?.headers)}`),
-    requestBody: test(`${request?.postData?.text ?? ''} ${pairs(request?.postData?.params)}`),
-    responseBody: test(response?.content?.text ?? ''),
-    cookies: test(`${pairs(request?.cookies)} ${pairs(response?.cookies)}`),
+    summary: has('summary'),
+    headers: has('headers'),
+    cookies: has('cookies'),
+    requestBody: has('requestBody'),
+    responseBody: has('responseBody'),
+    messages: has('messages'),
   }
 }
 
-/** Priority: response body → request body → headers → cookies. */
-export function bestTabForMatch(loc: MatchLocations | null): InspectorTab | null {
-  if (!loc) return null
-  if (loc.responseBody) return 'response'
-  if (loc.requestBody) return 'payload'
-  if (loc.headers) return 'headers'
-  if (loc.cookies) return 'cookies'
-  return null
+/** Where to look for a match, the most telling first. */
+const TABS: ReadonlyArray<readonly [part: SearchPart, tab: InspectorTab]> = [
+  ['responseBody', 'response'],
+  ['requestBody', 'payload'],
+  ['messages', 'websocket'],
+  ['headers', 'headers'],
+  ['cookies', 'cookies'],
+]
+
+/**
+ * The tab to open to show what a search found, or null to stay where the user is: when the list
+ * already shows it, or the open tab does.
+ */
+export function tabForMatch(
+  locations: MatchLocations | null,
+  scope: SearchScope,
+  open: InspectorTab,
+): InspectorTab | null {
+  const searched = PARTS_IN_SCOPE[scope]
+  if (!locations || open === 'raw' || (searched.includes('summary') && locations.summary)) return null
+  const found = TABS.filter(([part]) => searched.includes(part) && locations[part]).map(([, tab]) => tab)
+  return found.includes(open) ? null : (found[0] ?? null)
 }
 
 let cacheKey = ''

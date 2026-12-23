@@ -4,10 +4,10 @@ import {
   CRITERIA_KEYS,
   EMPTY_CRITERIA,
   type FilterCriteria,
-  type SearchScope,
   type SortColumn,
   type SortState,
 } from '@/har/filter'
+import type { SearchScope } from '@/har/searchable'
 import { pick } from '@/lib/pick'
 import { toggled } from '@/lib/toggled'
 import type { SliceCreator } from './types'
