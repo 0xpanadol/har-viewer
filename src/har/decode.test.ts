@@ -26,6 +26,18 @@ describe('responseText', () => {
   })
 })
 
+describe('responseText in other encodings', () => {
+  const read = (bytes: string, mimeType = 'text/html') =>
+    responseText({ text: btoa(bytes), encoding: 'base64', mimeType })
+
+  it('goes by the first bytes or the content type', () => {
+    expect(read('Zo\xeb', 'text/html; charset=ISO-8859-1')).toBe('Zoë')
+    expect(read('\x93\xfa\x96{', 'text/html; Charset="Shift_JIS"')).toBe('日本')
+    expect(read('\xff\xfeH\0i\0')).toBe('Hi')
+    expect(read('Zo\xc3\xab', 'text/html; charset=made-up')).toBe('Zoë')
+  })
+})
+
 describe('base64ToText', () => {
   it('reads both alphabets, with and without padding', () => {
     expect(base64ToText('Wm/Dqz8+')).toBe('Zoë?>')
@@ -74,15 +86,22 @@ describe('responseFileName', () => {
     ['https://x.com/photo', 'image/jpeg', 'response.jpg'],
     ['https://x.com/%2e%2e%2fetc.txt', 'text/plain', 'response.txt'],
     ['https://x.com/bad%zz.js', 'text/javascript', 'bad%zz.js'],
-    ['https://x.com/app.example.com:8080', 'application/vnd.ms-excel', 'response.txt'],
+    ['https://x.com/app.example.com:8080', 'application/vnd.acme.report', 'response.txt'],
+    ['https://x.com/export', 'application/vnd.ms-excel', 'response.xls'],
     ['not a url', '', 'response.txt'],
   ])('names %s (%s) %s', (url, mime, name) => {
     expect(responseFileName(entry(0, { url, mime }))).toBe(name)
   })
 
   it('names a binary body of unknown type .bin', () => {
-    const e = entry(0, { url: 'https://x.com/', mime: 'application/vnd.ms-excel' })
-    e.raw.response.content.encoding = 'base64'
+    const e = entry(0, { url: 'https://x.com/', mime: 'application/vnd.acme.report' })
+    Object.assign(e.raw.response.content, { encoding: 'base64', text: btoa('\0\x01\x02') })
     expect(responseFileName(e)).toBe('response.bin')
+  })
+
+  it('goes by what a file is when the server doesn’t say', () => {
+    const e = entry(0, { url: 'https://x.com/', mime: 'application/octet-stream' })
+    Object.assign(e.raw.response.content, { encoding: 'base64', text: btoa('%PDF-1.7') })
+    expect(responseFileName(e)).toBe('response.pdf')
   })
 })

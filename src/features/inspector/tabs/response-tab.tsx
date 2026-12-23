@@ -1,11 +1,12 @@
 import { FileX, Inbox, Unplug } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
-import { detectLanguage, isEmptyResponse, isPicture } from '@/har/body'
+import { detectLanguage, isEmptyResponse, isSvg } from '@/har/body'
 import { responseText } from '@/har/decode'
 import { failureDetail } from '@/har/failure'
+import { detectMedia } from '@/har/media'
 import type { Entry } from '@/har/types'
 import { downloadResponseBody } from '@/services/entry-actions'
-import { ImageViewer } from '../response/image-preview'
+import { MediaViewer } from '../response/media-viewer'
 import { ResponseViewer } from '../response/response-viewer'
 
 export function ResponseTab({ entry }: { entry: Entry }) {
@@ -32,10 +33,11 @@ export function ResponseTab({ entry }: { entry: Entry }) {
     )
   }
 
-  const mime = content.mimeType ?? ''
   const download = () => downloadResponseBody(entry)
-  if (isPicture(mime)) return <ImageViewer content={content} onDownload={download} />
+  const media = detectMedia(content)
+  if (media) return <MediaViewer key={entry.id} entry={entry} media={media} onDownload={download} />
 
+  const mime = content.mimeType ?? ''
   const text = responseText(content)
   return (
     <ResponseViewer
@@ -44,7 +46,7 @@ export function ResponseTab({ entry }: { entry: Entry }) {
       language={detectLanguage(mime, text, entry.url)}
       size={content.size}
       sentAt={entry.startTime}
-      picture={/^image\//i.test(mime) ? content : undefined}
+      picture={isSvg(mime, text) ? { ...content, mimeType: 'image/svg+xml' } : undefined}
       onDownload={download}
     />
   )

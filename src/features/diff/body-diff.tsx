@@ -1,9 +1,10 @@
 import { Binary, Equal, FileX, Send } from 'lucide-react'
 import { useState } from 'react'
 import { EmptyState } from '@/components/ui/empty-state'
-import { isBinary, isPicture, requestBodyText, requestMime, responseBodyText, responseMime } from '@/har/body'
+import { isBinary, requestBodyText, requestMime, responseBodyText, responseMime } from '@/har/body'
 import type { EntryPair } from '@/har/compare'
 import { dataUrl } from '@/har/decode'
+import { detectMedia } from '@/har/media'
 import type { Entry } from '@/har/types'
 import { formatBytes } from '@/lib/format'
 import { TextDiff } from './text-diff'
@@ -105,8 +106,9 @@ function Picture({ entry, label }: { entry: Entry; label: string }) {
 export function ResponseBodyDiff({ pair, names }: BodyDiffProps) {
   const [before, after] = pair
   const mimeTypes = [responseMime(before), responseMime(after)] as const
-  const contents = pair.map((e) => e.raw.response?.content?.text)
-  if (contents[0] && contents[1] && contents[0] !== contents[1] && mimeTypes.every(isPicture)) {
+  const contents = pair.map((e) => e.raw.response?.content)
+  const isChanged = contents[0]?.text !== contents[1]?.text
+  if (isChanged && contents.every((content) => content?.text && detectMedia(content)?.kind === 'image')) {
     return (
       <div className="grid min-h-0 flex-1 gap-4 p-5 max-md:grid-rows-2 md:grid-cols-2">
         <Picture entry={before} label="A" />

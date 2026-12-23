@@ -1,5 +1,6 @@
 import { cacheResult } from './cache'
 import { failureReason } from './failure'
+import { extensionOf } from './file-name'
 import { graphQlError, graphQlOperation } from './graphql'
 import { findHeader } from './headers'
 import { initiatorUrl } from './initiators'
@@ -30,12 +31,12 @@ const TYPE_PATTERNS: ReadonlyArray<[RegExp, string]> = [
   [/css/i, 'css'],
   [/html/i, 'html'],
   [/image/i, 'img'],
-  [/xml/i, 'xml'],
+  [/[/+]xml/i, 'xml'],
   [/font/i, 'font'],
   [/video/i, 'video'],
   [/audio/i, 'audio'],
   [/text/i, 'text'],
-  [/form/i, 'form'],
+  [/form-/i, 'form'],
   [/octet|wasm/i, 'bin'],
 ]
 
@@ -44,7 +45,7 @@ export function resourceType(entry: HarEntry): string {
   for (const [pattern, label] of TYPE_PATTERNS) {
     if (pattern.test(mime)) return label
   }
-  return mime.split('/').pop()?.split(';')[0]?.trim() || 'other'
+  return extensionOf(mime) ?? (mime.split('/').pop()?.split(';')[0]?.trim() || 'other')
 }
 
 export function statusGroup(status: number): StatusGroup {

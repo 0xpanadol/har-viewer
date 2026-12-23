@@ -52,8 +52,9 @@ export function detectLanguage(mimeType: string, text: string, url = ''): Langua
 export const responseMime = (e: Entry) => e.raw.response?.content?.mimeType ?? ''
 export const requestMime = (e: Entry) => e.raw.request?.postData?.mimeType ?? ''
 
-/** Pictures to look at. An SVG is as much text as it is a picture, and more useful to compare as such. */
-export const isPicture = (mimeType: string) => /^image\/(?!svg)/i.test(mimeType)
+/** Whether text is a picture as well. */
+export const isSvg = (mimeType: string, text: string) =>
+  /svg/i.test(mimeType) || /^\s*(?:<(?:\?xml|!--|!doctype svg)[^>]*>\s*)*<svg[\s>]/i.test(text)
 
 /** What the parts of a form are separated by, or undefined when it doesn't have any. */
 export function formBoundary(mimeType: string): string | undefined {

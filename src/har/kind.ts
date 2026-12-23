@@ -82,7 +82,7 @@ const BY_MIME: ReadonlyArray<[RegExp, RequestKind]> = [
   [/html/, 'doc'],
   [/css/, 'css'],
   [/javascript|ecmascript/, 'js'],
-  [/json|xml|grpc|protobuf|event-stream|msgpack/, 'fetch'],
+  [/json|[/+]xml|grpc|protobuf|event-stream|msgpack/, 'fetch'],
 ]
 
 /** The last resort: requests that failed or were blocked have no response to go by. */

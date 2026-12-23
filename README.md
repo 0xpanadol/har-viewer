@@ -28,7 +28,8 @@ Browser DevTools are great until you need to share a network capture, dig throug
 
 - **Inspector** — headers, payload (JSON, GraphQL, form, multipart, XML and more, laid out and in color, with what was sent below it), response, cookies, timing and raw JSON, plus WebSocket messages.
 - **Tokens and encoded values** — a JWT shows who it is for and whether it had expired when it was sent, right below the header, cookie, form field, query parameter, body or WebSocket message that has it. Open it for its dates, claims and header. URL-encoded and base64 values are decoded in place as well, and so is the name and password of basic authentication.
-- **Response viewer** — minified JavaScript, CSS, HTML, XML, GraphQL and JSON laid out to be read, or as it was sent. Blocks, elements and lists fold away, JSON shows the path of what you point at, and even a file of several megabytes opens in about a second. Line numbers, wrapping, image previews, copy and download.
+- **Response viewer** — minified JavaScript, CSS, HTML, XML, GraphQL and JSON laid out to be read, or as it was sent. Blocks, elements and lists fold away, JSON shows the path of what you point at, and even a file of several megabytes opens in about a second. Line numbers, wrapping, copy and download.
+- **Media previews** — pictures, PDFs, video, audio and fonts (icon fonts too, with the code of every icon) open right in the inspector. They are recognized by their content, so a PDF sent as `application/octet-stream` shows as well, and an error page sent as a picture shows as text. Anything else has a hex view. What can't be played says why: it is only a part of a file, a piece of a stream, or damaged by the tool that captured it.
 - **Find in request** — `⌘/Ctrl F` searches across the inspector with match count and next/previous navigation. Finds text in all of a response, also in what is folded away, and minified snippets in the formatted code.
 - **Timing breakdown** — each phase (queued, DNS, connect, TLS, send, TTFB, download) drawn where it happened.
 - **Why it failed** — the browser's error (`ERR_NAME_NOT_RESOLVED`, `ERR_BLOCKED_BY_CLIENT`) with what it means in plain words, for captures from Chrome, Edge, Safari, Playwright and mitmproxy.
@@ -107,7 +108,7 @@ HAR files can contain cookies and tokens — use **Sanitized HAR** export before
 src/
   app/              App root: session restore, theme, drag & drop, global shortcuts
   har/              Pure domain logic — parsing, pages, filtering, search, metrics, issues,
-    export/         compare, initiators, failures, caching, GraphQL, tokens, and exporters (HAR, CSV,
+    export/         compare, initiators, failures, caching, GraphQL, tokens, media, and exporters (HAR, CSV,
                     Postman, snippets). Unit-tested.
   store/            Zustand slices (capture, filters, selection, UI) + memoized selectors
   services/         Side effects: worker parsing, saved captures (IndexedDB), exports, replay, URL state

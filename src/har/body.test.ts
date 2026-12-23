@@ -4,7 +4,7 @@ import {
   detectLanguage,
   formBoundary,
   isBinary,
-  isPicture,
+  isSvg,
   requestBodyText,
   responseBodyText,
   type Body,
@@ -141,8 +141,13 @@ describe('isBinary', () => {
   })
 })
 
-describe('isPicture', () => {
-  it('leaves out SVG, which reads better as text', () => {
-    expect(['image/png', 'image/svg+xml', 'text/html'].map(isPicture)).toEqual([true, false, false])
+describe('isSvg', () => {
+  it('knows SVG by its type or its content', () => {
+    expect(isSvg('image/svg+xml', '')).toBe(true)
+    expect(isSvg('text/plain', '<?xml version="1.0"?>\n<!-- made by hand -->\n<svg viewBox="0 0 1 1">')).toBe(
+      true,
+    )
+    expect(isSvg('text/html', '<p>An <svg></svg></p>')).toBe(false)
+    expect(isSvg('image/png', '<h1>404</h1>')).toBe(false)
   })
 })

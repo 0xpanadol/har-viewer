@@ -43,6 +43,9 @@ describe('parse', () => {
     ['application/ld+json', 'json'],
     ['text/javascript', 'js'],
     ['application/x-www-form-urlencoded', 'form'],
+    ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'],
+    ['application/x-protobuf', 'x-protobuf'],
+    ['application/pdf', 'pdf'],
   ])('labels %s as %s', (mime, label) => {
     expect(resourceType(harEntry({ mime }))).toBe(label)
   })

@@ -13,12 +13,12 @@ import { VIEWS, viewById } from '../shell/views'
 
 const store = useAppStore.getState
 
-/** Widgets that use arrow/Enter keys themselves (Radix tabs, menus, radio groups, trees…). */
+/** Widgets that use arrow/Enter keys themselves (Radix tabs, menus, radio groups, trees, players…). */
 function ownsKeys(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
     target.closest(
-      '[role="tablist"],[role="radiogroup"],[role="menu"],[role="listbox"],[role="tree"],button,a,[role="button"]',
+      '[role="tablist"],[role="radiogroup"],[role="menu"],[role="listbox"],[role="tree"],button,a,video,audio,[role="button"]',
     ) !== null
   )
 }

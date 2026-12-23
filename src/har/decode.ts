@@ -75,14 +75,26 @@ export function responseBytes({ text = '', encoding }: Body): Uint8Array<ArrayBu
   return new TextEncoder().encode(text)
 }
 
-/** Decodes a response body honoring `encoding: base64`. */
-export function responseText(content: Body | undefined): string {
-  if (!content?.text) return ''
-  if (content.encoding !== 'base64') return content.text
+/** For text in UTF-8, or in what its first bytes or its content type say. */
+function decoderFor(bytes: Uint8Array, mimeType: string): TextDecoder {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le')
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be')
   try {
-    return new TextDecoder().decode(base64ToBytes(content.text))
+    return new TextDecoder(/charset\s*=\s*["']?([^\s;"']+)/i.exec(mimeType)?.[1])
   } catch {
-    return content.text
+    return new TextDecoder()
+  }
+}
+
+/** Decodes a response body honoring `encoding: base64`. */
+export function responseText(content: (Body & Partial<HarContent>) | undefined): string {
+  const { text = '', encoding, mimeType = '' } = content ?? {}
+  if (encoding !== 'base64') return text
+  try {
+    const bytes = base64ToBytes(text)
+    return decoderFor(bytes, mimeType).decode(bytes)
+  } catch {
+    return text
   }
 }
 

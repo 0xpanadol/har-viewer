@@ -4,7 +4,7 @@ import { Highlight } from '@/components/highlight'
 import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
 import { TokenList } from '@/components/token-list'
-import { detectLanguage, formBoundary, isForm } from '@/har/body'
+import { detectLanguage, formBoundary, isBinary, isForm } from '@/har/body'
 import { decodeHint } from '@/har/decode'
 import { findTokens } from '@/har/jwt'
 import { prepareSource } from '@/har/source'
@@ -109,6 +109,17 @@ export function PayloadBody({ text, mimeType, sentAt, open }: PayloadBodyProps) 
       <>
         <Multipart text={text} boundary={boundary} open={open} />
         <Tokens text={text} sentAt={sentAt} />
+      </>
+    )
+  }
+
+  if (isBinary(text)) {
+    return (
+      <>
+        <p className="border-b p-3 text-xs text-muted-foreground">
+          The body isn’t text, so the capture may not have it exactly as it was sent.
+        </p>
+        <RawBody text={text} />
       </>
     )
   }
