@@ -59,7 +59,7 @@ export function CompareView() {
           </Button>
         </header>
         <CompareSummary a={a} b={b} nameA={fileName} nameB={comparison.fileName} />
-        <CompareChanges diff={diff} />
+        <CompareChanges diff={diff} captures={[fileName, comparison.fileName]} />
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captureStats, diffCaptures, diffHeaders } from './compare'
+import { captureStats, diffCaptures, diffGeneral, diffHeaders, diffQuery, hasChanged } from './compare'
 import { profilePerformance, summarize } from './metrics'
 import { buildInitiatorTree } from './initiators'
 import { detectIssues, type IssueCheck } from './issues'
@@ -205,7 +205,7 @@ describe('compare', () => {
       calls({ time: 50 }, { time: 9000 }, { time: 150 }),
     ).changed
     expect(change).toMatchObject({ timeDelta: 8950, calls: { before: 3, after: 3, changed: 2 } })
-    expect(change!.after.id).toBe(1)
+    expect(change!.pairs.map(([, after]) => after.id)).toEqual([1, 2])
   })
 
   it('reports an endpoint that is called more or less often', () => {
@@ -247,20 +247,58 @@ describe('compare', () => {
     expect(performance.now() - start).toBeLessThan(500)
   })
 
-  it('diffs headers case-insensitively', () => {
-    const delta = diffHeaders(
-      [
-        { name: 'A', value: '1' },
-        { name: 'B', value: '2' },
-      ],
-      [
-        { name: 'a', value: '1' },
-        { name: 'C', value: '3' },
-      ],
-    )
-    expect(delta).toEqual([
+  it('notices bodies that changed, however little', () => {
+    const kinds = (before: Parameters<typeof entry>[1], after: Parameters<typeof entry>[1]) => [
+      ...(diffCaptures(calls(before), calls(after)).changed[0]?.kinds ?? []),
+    ]
+    expect(kinds({ responseBody: '{"ok":true}' }, { responseBody: '{"ok":null}' })).toEqual(['response'])
+    expect(kinds({ requestBody: '{"page":1}' }, { requestBody: '{"page":2}' })).toEqual(['request'])
+    expect(kinds({ responseBody: 'same' }, { responseBody: 'same' })).toEqual([])
+    expect(kinds({ responseBody: 'x', status: 200 }, { responseBody: 'y', status: 500, time: 900 })).toEqual([
+      'status',
+      'time',
+      'response',
+    ])
+    // The body is there in one capture and left out of the other, which says nothing about it.
+    expect(kinds({ responseBody: 'x' }, {})).toEqual([])
+  })
+
+  it('does not mistake another encoding for another body', () => {
+    const plain = entry(0, { url: api, responseBody: 'héllo' })
+    const encoded = entry(0, {
+      url: api,
+      responseBody: btoa(String.fromCharCode(...new TextEncoder().encode('héllo'))),
+    })
+    encoded.raw.response.content.encoding = 'base64'
+    expect(diffCaptures([plain], [encoded]).changed).toEqual([])
+  })
+
+  it('lists every field of both sides, headers whatever their case', () => {
+    const header = (name: string, value: string) => ({ name, value })
+    const fields = diffHeaders([header('A', '1'), header('B', '2')], [header('a', '1'), header('C', '3')])
+    expect(fields).toEqual([
+      { name: 'a', before: '1', after: '1' },
       { name: 'b', before: '2', after: undefined },
       { name: 'c', before: undefined, after: '3' },
+    ])
+    expect(fields.filter(hasChanged).map((f) => f.name)).toEqual(['b', 'c'])
+  })
+
+  it('compares every value of a header that is sent more than once', () => {
+    const cookies = (...values: string[]) => values.map((value) => ({ name: 'Set-Cookie', value }))
+    const [field] = diffHeaders(cookies('a=1', 'b=1'), cookies('a=2', 'b=1'))
+    expect(field).toEqual({ name: 'set-cookie', before: 'a=1\nb=1', after: 'a=2\nb=1' })
+  })
+
+  it('compares query parameters decoded, and leaves them out of the URL', () => {
+    const before = entry(0, { url: 'https://x.com/a?q=caf%C3%A9&page=1' })
+    const after = entry(1, { url: 'https://x.com/a?page=2&q=caf%C3%A9', status: 0 })
+    expect(diffQuery(before, after)).toEqual([
+      { name: 'page', before: '1', after: '2' },
+      { name: 'q', before: 'café', after: 'café' },
+    ])
+    expect(diffGeneral(before, after).filter(hasChanged)).toEqual([
+      { name: 'Status', before: '200', after: 'Failed' },
     ])
   })
 })

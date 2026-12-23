@@ -14,7 +14,14 @@ export const STORAGE_KEY = 'har-viewer:state'
 const FIRST_SESSION = 'current'
 
 /** Shared by every tab. What belongs to a capture is kept with it instead (see ./session-state). */
-const PREFERENCE_KEYS = ['theme', 'sidebarOpen', 'columns', 'urlPreviews', 'savedViews'] as const
+const PREFERENCE_KEYS = [
+  'theme',
+  'sidebarOpen',
+  'columns',
+  'urlPreviews',
+  'diffLayout',
+  'savedViews',
+] as const
 type Preferences = Pick<AppState, (typeof PREFERENCE_KEYS)[number]>
 
 /** Skips writes that change nothing, so a busy tab can't undo what another tab has just set. */

@@ -67,3 +67,10 @@ export function responseText(content: Body | undefined): string {
     return decoded
   }
 }
+
+/** The response body as an address that images and media can load. */
+export function dataUrl({ text = '', encoding, mimeType }: HarContent): string {
+  return encoding === 'base64'
+    ? `data:${mimeType};base64,${text}`
+    : `data:${mimeType};charset=utf-8,${encodeURIComponent(text)}`
+}

@@ -1,21 +1,8 @@
-export type Language = 'json' | 'html' | 'xml' | 'css' | 'js' | 'text'
+import type { Language } from '@/har/body'
 
 export interface Token {
   text: string
   className?: string
-}
-
-export function detectLanguage(mimeType: string, text: string): Language {
-  const mime = mimeType.toLowerCase()
-  if (mime.includes('json')) return 'json'
-  if (mime.includes('html')) return 'html'
-  if (mime.includes('xml') || mime.includes('svg')) return 'xml'
-  if (mime.includes('css')) return 'css'
-  if (mime.includes('javascript') || mime.includes('ecmascript')) return 'js'
-  const head = text.trimStart().slice(0, 1)
-  if (head === '{' || head === '[') return 'json'
-  if (head === '<') return 'html'
-  return 'text'
 }
 
 const CLASS = {

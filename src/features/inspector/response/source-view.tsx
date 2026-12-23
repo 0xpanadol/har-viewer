@@ -1,6 +1,7 @@
 import { highlight, useFindQuery } from '@/components/find-query'
+import type { Language } from '@/har/body'
 import { cn } from '@/lib/cn'
-import { tokenizeLine, type Language } from './syntax'
+import { tokenizeLine } from './syntax'
 
 interface SourceViewProps {
   text: string

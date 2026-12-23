@@ -1,13 +1,9 @@
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { dataUrl } from '@/har/decode'
 import type { HarContent } from '@/har/types'
 import { formatBytes } from '@/lib/format'
-
-function imageSource(content: HarContent): string {
-  if (content.encoding === 'base64') return `data:${content.mimeType};base64,${content.text}`
-  return `data:${content.mimeType};charset=utf-8,${encodeURIComponent(content.text ?? '')}`
-}
 
 export function ImagePreview({ content, onDownload }: { content: HarContent; onDownload: () => void }) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
@@ -28,7 +24,7 @@ export function ImagePreview({ content, onDownload }: { content: HarContent; onD
       </div>
       <div className="grid min-h-0 flex-1 place-items-center overflow-auto bg-[conic-gradient(var(--muted)_25%,transparent_0_50%,var(--muted)_0_75%,transparent_0)] bg-size-[16px_16px] p-6">
         <img
-          src={imageSource(content)}
+          src={dataUrl(content)}
           alt="Response preview"
           onLoad={(e) =>
             setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })

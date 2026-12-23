@@ -1,5 +1,7 @@
+import { requestBodyText, responseBodyText } from './body'
+import { KIND_LABELS } from './kind'
 import { statusGroup } from './parse'
-import type { Entry } from './types'
+import type { Entry, HarNameValue } from './types'
 
 export interface CaptureStats {
   count: number
@@ -38,19 +40,40 @@ export function captureStats(entries: readonly Entry[]): CaptureStats {
   }
 }
 
-export interface ChangedEndpoint {
-  key: string
-  /** The pair of calls that changed the most; the deltas and status change are theirs. */
-  before: Entry
-  after: Entry
+/** One request and the one it is compared with. */
+export type EntryPair = readonly [before: Entry, after: Entry]
+
+export type StatusChange = 'broke' | 'fixed' | 'other' | null
+
+export const CHANGE_LABELS = {
+  status: 'Status',
+  time: 'Time',
+  size: 'Size',
+  request: 'Request body',
+  response: 'Response body',
+  calls: 'Number of calls',
+} as const
+
+export type ChangeKind = keyof typeof CHANGE_LABELS
+
+export interface CallChange {
+  pair: EntryPair
   timeDelta: number
   sizeDelta: number
   statusChange: StatusChange
+  /** What differs enough to mention. */
+  kinds: ChangeKind[]
+}
+
+export interface ChangedEndpoint extends Omit<CallChange, 'pair' | 'kinds'> {
+  key: string
+  /** The calls that changed, most notable first. The deltas and status change are the first one's. */
+  pairs: [EntryPair, ...EntryPair[]]
+  /** What differs in any of the calls. */
+  kinds: ReadonlySet<ChangeKind>
   /** How often the endpoint was called in each capture, and how many of the paired calls changed. */
   calls: { before: number; after: number; changed: number }
 }
-
-export type StatusChange = 'broke' | 'fixed' | 'other' | null
 
 export interface CaptureDiff {
   added: Entry[]
@@ -75,18 +98,16 @@ function groupBy(entries: readonly Entry[], keyOf: (e: Entry) => string): Map<st
   return groups
 }
 
-type Pair = readonly [before: Entry, after: Entry]
-
 /** From the same call to merely the same endpoint. Parallel calls finish in any order. */
 const IDENTITIES: ReadonlyArray<(e: Entry) => string> = [
-  (e) => `${e.path}\n${e.raw.request?.postData?.text ?? ''}`,
+  (e) => `${e.path}\n${requestBodyText(e) ?? ''}`,
   (e) => e.path,
   () => '',
 ]
 
 /** Pairs up the calls to one endpoint, best match first; calls without a counterpart are left out. */
-function pairCalls(before: readonly Entry[], after: readonly Entry[]): Pair[] {
-  const pairs: Pair[] = []
+function pairCalls(before: readonly Entry[], after: readonly Entry[]): EntryPair[] {
+  const pairs: EntryPair[] = []
   let unpaired = before
   let candidates = after
   for (const identity of IDENTITIES) {
@@ -112,30 +133,41 @@ function statusChange(before: Entry, after: Entry): StatusChange {
   return hasFailed(after) ? 'broke' : 'fixed'
 }
 
-type CallChange = Pick<ChangedEndpoint, 'before' | 'after' | 'timeDelta' | 'sizeDelta' | 'statusChange'>
+/** Undefined on either side means that the capture leaves the body out, so nothing can be said. */
+const differs = (before: string | undefined, after: string | undefined) =>
+  before !== undefined && after !== undefined && before !== after
 
-function compareCalls([before, after]: Pair): CallChange {
-  // A request still in flight has no status, time or size to compare yet.
-  const comparable = !before.pending && !after.pending
-  const sized = comparable && before.size >= 0 && after.size >= 0
-  return {
-    before,
-    after,
-    timeDelta: comparable ? after.time - before.time : 0,
-    sizeDelta: sized ? after.size - before.size : 0,
-    statusChange: comparable ? statusChange(before, after) : null,
-  }
+function responseChanged(before: Entry, after: Entry): boolean {
+  const a = before.raw.response?.content
+  const b = after.raw.response?.content
+  // Decoding is only worth it when one capture has the body as base64 and the other as text.
+  if (a?.text && b?.text && a.encoding === b.encoding) return a.text !== b.text
+  return differs(responseBodyText(before), responseBodyText(after))
 }
 
-const isSignificant = (c: CallChange) =>
-  c.statusChange !== null ||
-  Math.abs(c.timeDelta) > SIGNIFICANT_TIME_MS ||
-  Math.abs(c.sizeDelta) > SIGNIFICANT_SIZE_BYTES
+export function compareCalls(pair: EntryPair): CallChange {
+  const [before, after] = pair
+  // A request still in flight has no status, time, size or response to compare yet.
+  const comparable = !before.pending && !after.pending
+  const sized = comparable && before.size >= 0 && after.size >= 0
+  const timeDelta = comparable ? after.time - before.time : 0
+  const sizeDelta = sized ? after.size - before.size : 0
+  const status = comparable ? statusChange(before, after) : null
+  const kinds: ChangeKind[] = []
+  if (status) kinds.push('status')
+  if (Math.abs(timeDelta) > SIGNIFICANT_TIME_MS) kinds.push('time')
+  if (Math.abs(sizeDelta) > SIGNIFICANT_SIZE_BYTES) kinds.push('size')
+  if (differs(requestBodyText(before), requestBodyText(after))) kinds.push('request')
+  if (comparable && responseChanged(before, after)) kinds.push('response')
+  return { pair, timeDelta, sizeDelta, statusChange: status, kinds }
+}
 
-const statusRank = (c: CallChange) => (c.statusChange === 'broke' ? 2 : c.statusChange === 'fixed' ? 1 : 0)
+type Impact = Pick<CallChange, 'statusChange' | 'timeDelta' | 'sizeDelta'>
+
+const statusRank = (c: Impact) => (c.statusChange === 'broke' ? 2 : c.statusChange === 'fixed' ? 1 : 0)
 
 /** What broke comes first, then what got fixed, then the biggest difference in time and size. */
-const byImpact = (x: CallChange, y: CallChange) =>
+const byImpact = (x: Impact, y: Impact) =>
   statusRank(y) - statusRank(x) ||
   Math.abs(y.timeDelta) - Math.abs(x.timeDelta) ||
   Math.abs(y.sizeDelta) - Math.abs(x.sizeDelta)
@@ -153,35 +185,99 @@ export function diffCaptures(before: readonly Entry[], after: readonly Entry[]):
       added.push(...calls)
       continue
     }
-    const pairs = pairCalls(previous, calls).map(compareCalls).sort(byImpact)
-    const count = pairs.filter(isSignificant).length
-    if (count || previous.length !== calls.length) {
-      changed.push({
-        key,
-        ...(pairs.find(isSignificant) ?? pairs[0]!),
-        calls: { before: previous.length, after: calls.length, changed: count },
-      })
-    }
+    const compared = pairCalls(previous, calls).map(compareCalls).sort(byImpact)
+    const changes = compared.filter((c) => c.kinds.length > 0)
+    const kinds = new Set(changes.flatMap((c) => c.kinds))
+    if (previous.length !== calls.length) kinds.add('calls')
+    if (!kinds.size) continue
+    const { timeDelta, sizeDelta, statusChange, pair } = changes[0] ?? compared[0]!
+    changed.push({
+      key,
+      pairs: [pair, ...changes.slice(1).map((c) => c.pair)],
+      timeDelta,
+      sizeDelta,
+      statusChange,
+      kinds,
+      calls: { before: previous.length, after: calls.length, changed: changes.length },
+    })
   }
   for (const [key, calls] of a) if (!b.has(key)) removed.push(...calls)
 
   return { added, removed, changed: changed.sort(byImpact) }
 }
 
-export interface HeaderDelta {
+export interface FieldDiff {
   name: string
+  /** Undefined when that side doesn't have it. A field that occurs more than once has a line for each. */
   before: string | undefined
   after: string | undefined
 }
 
-export function diffHeaders(
-  before: { name: string; value: string }[] = [],
-  after: { name: string; value: string }[] = [],
-): HeaderDelta[] {
-  const a = new Map(before.map((h) => [h.name.toLowerCase(), h.value]))
-  const b = new Map(after.map((h) => [h.name.toLowerCase(), h.value]))
+export const hasChanged = (field: FieldDiff) => field.before !== field.after
+
+function byName(fields: readonly HarNameValue[]): Map<string, string> {
+  const values = new Map<string, string>()
+  for (const { name, value } of fields) {
+    const known = values.get(name)
+    values.set(name, known === undefined ? value : `${known}\n${value}`)
+  }
+  return values
+}
+
+/** Every field of either side, in alphabetical order. */
+function diffFields(before: readonly HarNameValue[], after: readonly HarNameValue[]): FieldDiff[] {
+  const a = byName(before)
+  const b = byName(after)
   return [...new Set([...a.keys(), ...b.keys()])]
     .sort()
-    .filter((name) => a.get(name) !== b.get(name))
     .map((name) => ({ name, before: a.get(name), after: b.get(name) }))
+}
+
+/** Compares headers. HTTP doesn't care about the case of their names. */
+export function diffHeaders(before: readonly HarNameValue[] = [], after: readonly HarNameValue[] = []) {
+  const lowerCase = (headers: readonly HarNameValue[]) =>
+    headers.map((h) => ({ name: h.name.toLowerCase(), value: h.value }))
+  return diffFields(lowerCase(before), lowerCase(after))
+}
+
+const queryOf = (e: Entry): HarNameValue[] =>
+  URL.canParse(e.url) ? Array.from(new URL(e.url).searchParams, ([name, value]) => ({ name, value })) : []
+
+export const diffQuery = (before: Entry, after: Entry) => diffFields(queryOf(before), queryOf(after))
+
+const GENERAL: ReadonlyArray<readonly [name: string, valueOf: (e: Entry) => string | undefined]> = [
+  ['Method', (e) => e.method],
+  // The query has fields of its own.
+  ['URL', (e) => e.url.split('?')[0]],
+  ['Status', (e) => (e.pending ? 'Pending' : e.status ? String(e.status) : 'Failed')],
+  ['Redirects to', (e) => e.raw.response?.redirectURL],
+  ['Content type', (e) => e.raw.response?.content?.mimeType],
+  ['Requested as', (e) => KIND_LABELS[e.kind]],
+  ['Protocol', (e) => e.httpVersion],
+  ['Remote address', (e) => e.raw.serverIPAddress],
+]
+
+/** What identifies and describes the two requests, leaving out what neither has. */
+export function diffGeneral(before: Entry, after: Entry): FieldDiff[] {
+  return GENERAL.map(([name, valueOf]) => ({
+    name,
+    before: valueOf(before) || undefined,
+    after: valueOf(after) || undefined,
+  })).filter((field) => field.before !== undefined || field.after !== undefined)
+}
+
+export interface FieldGroup {
+  title: string
+  fields: FieldDiff[]
+}
+
+/** Everything about two requests but their bodies, leaving out groups that neither has. */
+export function diffDetails([before, after]: EntryPair): FieldGroup[] {
+  const [a, b] = [before.raw, after.raw]
+  return [
+    { title: 'General', fields: diffGeneral(before, after) },
+    { title: 'Query parameters', fields: diffQuery(before, after) },
+    { title: 'Response headers', fields: diffHeaders(a.response?.headers, b.response?.headers) },
+    { title: 'Request headers', fields: diffHeaders(a.request?.headers, b.request?.headers) },
+  ].filter((group) => group.fields.length > 0)
 }

@@ -35,8 +35,8 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Overview** — totals, status and content-type breakdowns, a group-by pivot table, caching, compression, protocol and average-timing insights, slowest and largest requests.
 - **Issues** — automated checks for failed requests, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
 - **Initiators** — the “who requested what” tree from `_initiator` data or Referer headers.
-- **Compare** — load a second HAR to see what broke, got fixed, faster, slower, added, removed or called more often.
-- **Request diff** — header and body differences between any two requests.
+- **Compare** — load a second HAR to see what broke, got fixed, faster, slower, added, removed or called more often, and which endpoints answer with something else. Open any of them to see exactly what, and step through the rest with `J` / `K`.
+- **Request diff** — two requests next to each other: status, query, headers, and the request and response body line by line, with the changed words marked. JSON, forms and GraphQL queries are laid out first; unchanged parts fold away and say where in the JSON you are. Pictures are shown side by side. Copy any difference as a patch.
 
 **Act**
 
@@ -104,7 +104,7 @@ src/
   services/         Side effects: worker parsing, IndexedDB session, exports, replay, URL state
   workers/          HAR parser Web Worker
   hooks/            Small reusable hooks (media queries, theme, element size, file drop)
-  lib/              Framework-agnostic helpers (formatting, downloads, clipboard, platform)
+  lib/              Framework-agnostic helpers (formatting, text comparison, downloads, clipboard, platform)
   components/
     ui/             Design-system primitives (button, menus, dialog, tabs, command, …)
     *.tsx           Shared app components (status/method labels, key-value lists, charts)
@@ -113,7 +113,7 @@ src/
     filters/        Facet sidebar, kinds bar, search field, active-filter chips, saved views
     requests/       Virtualized table, row cells, time histogram, column menu
     inspector/      Request detail panel, tabs and response viewer
-    waterfall/ timeline/ overview/ issues/ initiators/ compare/
+    waterfall/ timeline/ overview/ issues/ initiators/ compare/ diff/
     command/ dialogs/ shortcuts/ entry-actions/ welcome/
   styles/           Tailwind entry + design tokens
 ```

@@ -12,13 +12,13 @@ import { copyUrls, deleteSelection } from '@/services/entry-actions'
 import { exportEntries, exportTarget } from '@/services/export'
 import { useAppStore } from '@/store'
 import { selectVisibleCheckedIds } from '@/store/selectors'
+import { openDiff, tickedPair } from '../diff/diff-partner'
 
 /** Floating bulk-action bar (Linear/Gmail pattern) shown while rows are ticked. */
 export function SelectionBar() {
   const checkedIds = useAppStore((s) => s.checkedIds)
   const visible = useAppStore((s) => selectVisibleCheckedIds(s).length)
   const clearChecked = useAppStore((s) => s.clearChecked)
-  const openDialog = useAppStore((s) => s.openDialog)
   if (!checkedIds.length) return null
   const hidden = checkedIds.length - visible
 
@@ -73,7 +73,10 @@ export function SelectionBar() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => openDialog({ type: 'diff', ids: [checkedIds[0]!, checkedIds[1]!] })}
+            onClick={() => {
+              const pair = tickedPair(useAppStore.getState())
+              if (pair) openDiff(...pair)
+            }}
           >
             <GitCompareArrows /> Diff
           </Button>

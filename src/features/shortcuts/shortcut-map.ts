@@ -49,4 +49,11 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Del'], label: 'Delete (ticked or selected)' },
     ],
   },
+  {
+    title: 'Comparing requests',
+    items: [
+      { keys: ['J', '/', 'K'], label: 'Next / previous request' },
+      { keys: ['N', '/', 'P'], label: 'Next / previous change' },
+    ],
+  },
 ]

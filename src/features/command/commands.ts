@@ -51,6 +51,7 @@ import {
   selectVisibleCheckedIds,
   selectVisibleEntries,
 } from '@/store/selectors'
+import { diffPartner, openDiff, tickedPair } from '../diff/diff-partner'
 import { facetText, filterRequests, hide, showOnly } from '../filters/filter-actions'
 import { VIEWS } from '../shell/views'
 
@@ -78,6 +79,8 @@ export async function openFromPicker(): Promise<void> {
 /** Every palette action, derived from current state so only applicable commands appear. */
 export function buildCommands(state: AppState): CommandGroup[] {
   const selected = selectSelectedEntry(state)
+  const partner = selected && diffPartner(state, selected)
+  const ticked = tickedPair(state)
   const checkedCount = state.checkedIds.length
   const deletable = selectVisibleCheckedIds(state).length
   const target = checkedCount ? `${checkedCount} selected` : `${selectVisibleEntries(state).length} visible`
@@ -128,6 +131,17 @@ export function buildCommands(state: AppState): CommandGroup[] {
           icon: Play,
           run: () => store().openDialog({ type: 'replay', entryId: selected.id }),
         },
+        ...(partner
+          ? [
+              {
+                id: 'req-diff',
+                label: `Diff with ${partner.label}`,
+                icon: GitCompareArrows,
+                keywords: ['compare'],
+                run: () => openDiff(partner.entry, selected),
+              },
+            ]
+          : []),
         ...(['urls', 'domains'] as const).flatMap((kind) => {
           const name = kind === 'urls' ? 'URL' : 'domain'
           const value = FACET_VALUES[kind](selected)
@@ -231,14 +245,14 @@ export function buildCommands(state: AppState): CommandGroup[] {
             },
           ]
         : []),
-      ...(checkedCount === 2
+      ...(ticked
         ? [
             {
               id: 's-diff',
               label: 'Diff the two ticked requests',
               icon: GitCompareArrows,
-              run: () =>
-                store().openDialog({ type: 'diff', ids: [state.checkedIds[0]!, state.checkedIds[1]!] }),
+              keywords: ['compare'],
+              run: () => openDiff(...ticked),
             },
           ]
         : []),

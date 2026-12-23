@@ -43,7 +43,7 @@ export function SegmentedItem({ className, ...props }: ComponentProps<typeof Tog
   return (
     <ToggleGroup.Item
       className={cn(
-        'inline-flex h-6 cursor-default items-center gap-1 rounded-[5px] px-2 text-xs font-medium text-muted-foreground transition-colors outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm [&_svg]:size-3.5',
+        'inline-flex h-6 shrink-0 cursor-default items-center gap-1 rounded-[5px] px-2 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm [&_svg]:size-3.5',
         className,
       )}
       {...props}

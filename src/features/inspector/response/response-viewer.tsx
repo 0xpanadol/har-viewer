@@ -4,13 +4,13 @@ import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl, SegmentedItem, Toggle } from '@/components/ui/tabs'
 import { Tooltip } from '@/components/ui/tooltip'
+import type { Language } from '@/har/body'
 import { formatJson, parseJson } from '@/har/json'
 import { copyText } from '@/lib/clipboard'
 import { formatBytes, formatNumber } from '@/lib/format'
 import { containerPaths } from './json-paths'
 import { JsonTree } from './json-tree'
 import { SourceView } from './source-view'
-import type { Language } from './syntax'
 
 /** Above these sizes the richer views cost more than they help. */
 const TREE_LIMIT = 400_000

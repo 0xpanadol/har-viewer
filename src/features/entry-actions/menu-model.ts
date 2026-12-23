@@ -30,6 +30,7 @@ import {
 } from '@/services/entry-actions'
 import { exportEntries } from '@/services/export'
 import { useAppStore, type AppState } from '@/store'
+import { diffPartner, openDiff } from '../diff/diff-partner'
 import { facetsOf, hide, showOnly } from '../filters/filter-actions'
 
 export type MenuNode =
@@ -48,19 +49,12 @@ export type MenuNode =
   | { kind: 'submenu'; id: string; label: string; icon?: LucideIcon; items: MenuNode[] }
   | { kind: 'separator'; id: string }
 
-/** The other request to diff against: the inspected one, or a single other ticked row. */
-export function diffPartner(state: AppState, id: number): number | null {
-  if (state.selectedId !== null && state.selectedId !== id) return state.selectedId
-  const others = state.checkedIds.filter((x) => x !== id)
-  return others.length === 1 ? others[0]! : null
-}
-
 /** Everything you can do to one request — rendered as both a context menu and a dropdown. */
 export function buildEntryMenu(entry: Entry, state: AppState): MenuNode[] {
   const pinned = state.pinnedIds.includes(entry.id)
   const checked = state.checkedIds.includes(entry.id)
   const hasNote = Boolean(state.notes[entry.id])
-  const partner = diffPartner(state, entry.id)
+  const partner = diffPartner(state, entry)
   const facets = facetsOf(entry)
   const store = useAppStore.getState
 
@@ -190,10 +184,10 @@ export function buildEntryMenu(entry: Entry, state: AppState): MenuNode[] {
     {
       kind: 'item',
       id: 'diff',
-      label: partner === null ? 'Diff with… (inspect or tick another first)' : `Diff with #${partner + 1}`,
+      label: partner ? `Diff with ${partner.label}` : 'Diff with… (inspect or tick another first)',
       icon: GitCompareArrows,
-      disabled: partner === null,
-      onSelect: () => partner !== null && store().openDialog({ type: 'diff', ids: [partner, entry.id] }),
+      disabled: !partner,
+      onSelect: () => partner && openDiff(partner.entry, entry),
     },
     { kind: 'separator', id: 'sep-actions' },
     {

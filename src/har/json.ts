@@ -109,17 +109,35 @@ export function parseJson(text: string): JsonNode | undefined {
 
 /** Same layout as `JSON.stringify(value, null, indent)`; an indent of 0 puts it on one line. */
 export function formatJson(node: JsonNode, indent = 2): string {
+  return write(node, indent, (source) => source)
+}
+
+/**
+ * JSON laid out for reading: like `formatJson`, but text with several lines, such as a GraphQL query
+ * or a stack trace, is shown as lines too. No longer valid JSON where that happens.
+ */
+export function formatJsonForReading(node: JsonNode): string {
+  return write(node, 2, (source, lineBreak) =>
+    source.replace(/\\r\\n|\\./g, (escape) => (escape.endsWith('n') ? lineBreak : escape)),
+  )
+}
+
+function write(
+  node: JsonNode,
+  indent: number,
+  writeString: (source: string, lineBreak: string) => string,
+): string {
   const colon = indent ? ': ' : ':'
   const breaks: string[] = []
   const lineBreak = (depth: number) => (breaks[depth] ??= indent ? `\n${' '.repeat(indent * depth)}` : '')
   let out = ''
 
-  const write = (value: JsonNode, depth: number) => {
+  const add = (value: JsonNode, depth: number) => {
     if (value.type === 'object') {
       let separator = '{'
       for (const member of value.members) {
         out += separator + lineBreak(depth + 1) + JSON.stringify(member.key) + colon
-        write(member.value, depth + 1)
+        add(member.value, depth + 1)
         separator = ','
       }
       out += value.members.length ? `${lineBreak(depth)}}` : '{}'
@@ -127,17 +145,49 @@ export function formatJson(node: JsonNode, indent = 2): string {
       let separator = '['
       for (const item of value.items) {
         out += separator + lineBreak(depth + 1)
-        write(item, depth + 1)
+        add(item, depth + 1)
         separator = ','
       }
       out += value.items.length ? `${lineBreak(depth)}]` : '[]'
     } else {
-      out += value.source
+      out += value.type === 'string' ? writeString(value.source, lineBreak(depth + 1)) : value.source
     }
   }
 
-  write(node, 0)
+  add(node, 0)
   return out
+}
+
+/** The same JSON with the keys of every object in alphabetical order. Repeated keys keep theirs. */
+export function sortKeys(node: JsonNode): JsonNode {
+  if (node.type === 'array') return { type: 'array', items: node.items.map(sortKeys) }
+  if (node.type !== 'object') return node
+  const members = node.members.map(({ key, value }) => ({ key, value: sortKeys(value) }))
+  return { type: 'object', members: members.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)) }
+}
+
+const indentOf = (line: string) => line.length - line.trimStart().length
+
+/** The keys and positions that lead to the object or list around a line of formatted JSON. */
+export function pathToLine(lines: readonly string[], at: number): Array<string | number> {
+  const path: Array<string | number> = []
+  let indent = indentOf(lines[at] ?? '')
+  let position = 0
+  for (let i = at - 1; i >= 0 && indent > 0; i--) {
+    const line = lines[i]!
+    const own = indentOf(line)
+    if (own > indent) continue
+    if (own === indent) {
+      if (!/^\s*[}\]]/.test(line)) position++
+      continue
+    }
+    const [, key, open] = /^\s*(?:("(?:[^"\\]|\\.)*"): )?([[{])$/.exec(line) ?? []
+    if (open === '[') path.unshift(position)
+    if (key) path.unshift(JSON.parse(key) as string)
+    indent = own
+    position = 0
+  }
+  return path
 }
 
 /** Whether plain JavaScript values hold everything the text says: numbers, repeated keys and order. */

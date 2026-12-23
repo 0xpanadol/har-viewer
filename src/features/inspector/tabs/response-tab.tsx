@@ -1,11 +1,11 @@
 import { FileX } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
+import { detectLanguage } from '@/har/body'
 import { responseText } from '@/har/decode'
 import type { Entry } from '@/har/types'
 import { downloadResponseBody } from '@/services/entry-actions'
 import { ImagePreview } from '../response/image-preview'
 import { ResponseViewer } from '../response/response-viewer'
-import { detectLanguage } from '../response/syntax'
 
 export function ResponseTab({ entry }: { entry: Entry }) {
   const content = entry.raw.response?.content

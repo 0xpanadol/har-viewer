@@ -1,9 +1,13 @@
+import type { EntryPair } from '@/har/compare'
 import type { InspectorTab } from '@/har/search'
 import type { SliceCreator } from './types'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 
 export type ViewId = 'requests' | 'waterfall' | 'timeline' | 'overview' | 'issues' | 'initiators' | 'compare'
+
+/** Two texts next to each other, or changes below one another. */
+export type DiffLayout = 'split' | 'stacked'
 
 export type ColumnId = 'method' | 'url' | 'status' | 'type' | 'size' | 'time' | 'waterfall'
 
@@ -23,7 +27,14 @@ export type DialogState =
   | { type: 'palette' }
   | { type: 'shortcuts' }
   | { type: 'note'; entryId: number }
-  | { type: 'diff'; ids: [number, number] }
+  | {
+      type: 'diff'
+      /** What to step through, starting at `index`. */
+      pairs: readonly EntryPair[]
+      index: number
+      /** File names, when the two sides come from different captures. */
+      captures?: readonly [before: string, after: string]
+    }
   | { type: 'replay'; entryId: number }
   | { type: 'discard'; title: string; confirmLabel: string; alternative?: string; onConfirm: () => void }
 
@@ -35,6 +46,7 @@ export interface UiSlice {
   sidebarOpen: boolean
   columns: Record<ColumnId, boolean>
   urlPreviews: boolean
+  diffLayout: DiffLayout
   scrollTop: number
   dialog: DialogState
 
@@ -45,6 +57,7 @@ export interface UiSlice {
   setSidebarOpen: (open: boolean) => void
   toggleColumn: (column: ColumnId) => void
   setUrlPreviews: (enabled: boolean) => void
+  setDiffLayout: (layout: DiffLayout) => void
   setScrollTop: (top: number) => void
   openDialog: (dialog: Exclude<DialogState, { type: 'none' }>) => void
   closeDialog: () => void
@@ -58,6 +71,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   sidebarOpen: true,
   columns: DEFAULT_COLUMNS,
   urlPreviews: true,
+  diffLayout: 'split',
   scrollTop: 0,
   dialog: { type: 'none' },
 
@@ -68,6 +82,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
   toggleColumn: (column) => set({ columns: { ...get().columns, [column]: !get().columns[column] } }),
   setUrlPreviews: (urlPreviews) => set({ urlPreviews }),
+  setDiffLayout: (diffLayout) => set({ diffLayout }),
   setScrollTop: (scrollTop) => set({ scrollTop }),
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: { type: 'none' } }),
