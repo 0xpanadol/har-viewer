@@ -128,6 +128,7 @@ src/
     pages/          What page headings share across views: fold and group buttons, menus
     captures/       The list of saved captures, renaming
     inspector/      Request detail panel, tabs and response viewer
+    live/           Following a live capture, its status
     zoom/           Zooming time charts: gestures, keys, time axis and buttons
     waterfall/ timeline/ overview/ issues/ initiators/ compare/ diff/
     command/ dialogs/ replay/ shortcuts/ entry-actions/ welcome/
@@ -154,6 +155,8 @@ window.HAR_VIEWER_HOST = {
   },
 }
 ```
+
+A live capture is followed: the newest requests stay in view, in the list, the waterfall and the timeline, also when zoomed to the last few seconds. Scroll away or select a request and everything holds still, with a count of what has come in since; click it, scroll back or press `L` to go on following.
 
 **Stream protocol** (JSON messages over WebSocket):
 

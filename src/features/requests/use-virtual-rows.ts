@@ -3,6 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, type CSSProperties, ty
 import { isHeading, type ListRow } from '@/har/pages'
 import { useAppStore } from '@/store'
 import { selectPinnedSet, useCriteria } from '@/store/selectors'
+import { useLiveScroll } from '../live/use-live-scroll'
 
 /** Where a row goes. */
 export interface Placement {
@@ -15,6 +16,8 @@ interface VirtualRows {
   items: VirtualItem[]
   /** Those that are in view. */
   inView: readonly ListRow[]
+  /** How many requests of a live capture have come in out of view while the list doesn't follow it. */
+  newRequests: number
   /** Of all rows together, in pixels. */
   height: number
   /** Puts a row in its place. The heading of the page in view sticks to the top. */
@@ -68,19 +71,27 @@ export function useVirtualRows(
   })
   const { startIndex, endIndex } = virtualizer.range ?? { startIndex: 0, endIndex: -1 }
   const stuck = headings.findLast((index) => index <= startIndex)
+  const { newRequests, quietly } = useLiveScroll({
+    rows,
+    rowHeight,
+    scrollRef,
+    first: startIndex,
+    last: endIndex,
+  })
 
   // When the selection moves, or a filter, sort, pin or grouping rearranges the rows. Not whenever
   // the rows change: a live capture adds some all the time while the user scrolls.
   const revealSelection = useEffectEvent(() => {
     if (selectedId === null) return
     const index = rows.findIndex((row) => !isHeading(row) && row.id === selectedId)
-    if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' })
+    if (index >= 0) quietly(() => virtualizer.scrollToIndex(index, { align: 'auto' }))
   })
   useEffect(() => revealSelection(), [selectedId, criteria, sort, pinned, grouped])
 
   return {
     items: virtualizer.getVirtualItems(),
     inView: rows.slice(startIndex, endIndex + 1),
+    newRequests,
     height: virtualizer.getTotalSize(),
     place: (item) =>
       item.index === stuck
@@ -101,6 +112,6 @@ export function useVirtualRows(
       const isStuck = stuck !== undefined && top < rowHeight
       return rows[isStuck ? stuck : Math.floor((top + el.scrollTop) / rowHeight)]
     },
-    scrollTo: (index) => virtualizer.scrollToIndex(index, { align: 'center' }),
+    scrollTo: (index) => quietly(() => virtualizer.scrollToIndex(index, { align: 'center' })),
   }
 }

@@ -1,8 +1,9 @@
 import type { EntryPair } from '@/har/compare'
 import type { InspectorTab } from '@/har/search'
-import type { Span } from '@/lib/time-scale'
+import { isLast, type Span } from '@/lib/time-scale'
 import { toggled } from '@/lib/toggled'
 import type { SavedCapture } from './library-slice'
+import { unfollowed } from './live-slice'
 import type { SliceCreator } from './types'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -152,8 +153,10 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   setScrollTop: (scrollTop) => set({ scrollTop }),
   setZoom: (scale, span) => {
     const { [scale]: previous, ...others } = get().zooms
-    if (span) set({ zooms: { ...others, [scale]: span } })
-    else if (previous) set({ zooms: others })
+    if (span) {
+      const away = !isLast(span, get().range.end) && unfollowed(get())
+      set({ zooms: { ...others, [scale]: span }, ...away })
+    } else if (previous) set({ zooms: others })
   },
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: { type: 'none' } }),

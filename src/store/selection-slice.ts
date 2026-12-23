@@ -1,6 +1,7 @@
 import type { Annotations } from '@/har/annotations'
 import type { InspectorTab } from '@/har/search'
 import { toggled } from '@/lib/toggled'
+import { unfollowed } from './live-slice'
 import type { AppState, SliceCreator } from './types'
 
 export interface SelectionSlice extends Annotations {
@@ -42,13 +43,14 @@ export const createSelectionSlice: SliceCreator<SelectionSlice> = (set, get) => 
   pinnedIds: [],
   notes: {},
 
-  select: (id) => set({ selectedId: id, ...unfolded(get(), id) }),
+  select: (id) => set({ selectedId: id, ...unfolded(get(), id), ...unfollowed(get()) }),
   inspect: (id, tab) =>
     set({
       selectedId: id,
       inspectorOpen: true,
       ...(tab ? { inspectorTab: tab } : {}),
       ...unfolded(get(), id),
+      ...unfollowed(get()),
     }),
   clearSelection: () => set({ selectedId: null, inspectorOpen: false }),
 

@@ -2,8 +2,18 @@ import { useEffect, useEffectEvent, useRef, type RefObject } from 'react'
 import { spanOf } from '@/har/timings'
 import type { Entry } from '@/har/types'
 import { isEditableTarget, isOverlayOpen } from '@/lib/platform'
-import { clip, closeUp, fractionOf, isZoomed, moveBy, moveTo, reframe } from '@/lib/time-scale'
+import {
+  clip,
+  closeUp,
+  fractionOf,
+  isZoomed,
+  moveBy,
+  moveTo,
+  reframe,
+  type TimeScale,
+} from '@/lib/time-scale'
 import { useAppStore } from '@/store'
+import { isFollowing } from '@/store/live-slice'
 import { useSelectedEntry } from '@/store/selectors'
 import { showAll, showSpan, type ZoomTarget } from './zoom-target'
 
@@ -12,20 +22,22 @@ const STEP = 2
 const SHIFT = 0.2
 
 /**
- * Zooms in or out around the start of one of these requests: the first when that is on the chart, or
- * else the one that is closest to the middle. There may be nothing to see in the middle itself.
+ * What to zoom around: the first of these requests when it is on the chart, or else the one that is
+ * closest to the middle. There may be nothing to see in the middle itself.
  */
+function placeOf(scale: TimeScale, near: readonly Entry[]): number {
+  const places = near.map((entry) => fractionOf(scale, entry.startTime))
+  const onChart = places.filter((place) => place >= 0 && place <= 1)
+  if (!onChart.length) return 0.5
+  if (onChart[0] === places[0]) return onChart[0]!
+  return onChart.reduce((best, place) => (Math.abs(place - 0.5) < Math.abs(best - 0.5) ? place : best))
+}
+
+/** Zooms in or out around one of these requests or, while following a live capture, at its end. */
 export function zoomBy(target: ZoomTarget, direction: 'in' | 'out', near: readonly Entry[]): void {
   const { scale } = target
-  const places = near.map((entry) => fractionOf(scale, entry.startTime))
-  const isOnChart = (place: number) => place >= 0 && place <= 1
-  const [first = -1, ...others] = places
-  const around = isOnChart(first)
-    ? first
-    : others
-        .filter(isOnChart)
-        .reduce((best, place) => (Math.abs(place - 0.5) < Math.abs(best - 0.5) ? place : best), Infinity)
-  showSpan(target, reframe(scale, direction === 'in' ? 1 / STEP : STEP, isOnChart(around) ? around : 0.5))
+  const around = isFollowing(useAppStore.getState()) ? 1 : placeOf(scale, near)
+  showSpan(target, reframe(scale, direction === 'in' ? 1 / STEP : STEP, around))
 }
 
 interface KeyOptions {

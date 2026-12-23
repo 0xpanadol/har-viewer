@@ -7,7 +7,14 @@ import { useElementWidth } from '@/hooks/use-element-size'
 import { cn } from '@/lib/cn'
 import { clip, isZoomed, type TimeScale } from '@/lib/time-scale'
 import { useAppStore } from '@/store'
-import { selectIsGrouped, selectPageMap, selectTimeScale, selectVisiblePages } from '@/store/selectors'
+import {
+  selectFollowedSide,
+  selectIsGrouped,
+  selectPageMap,
+  selectTimeScale,
+  selectVisiblePages,
+} from '@/store/selectors'
+import { NewRequests } from '../live/new-requests'
 import { useVirtualRows } from '../requests/use-virtual-rows'
 import { useZoomGestures, type Band } from '../zoom/use-zoom-gestures'
 import { useZoomKeys, zoomBy } from '../zoom/use-zoom-keys'
@@ -62,13 +69,18 @@ export function WaterfallChart({ rows }: { rows: ListRow[] }) {
   const visiblePages = useAppStore(selectVisiblePages)
   const timeScale = useAppStore(selectTimeScale)
   const selectedId = useAppStore((s) => s.selectedId)
+  const following = useAppStore(selectFollowedSide) !== null
   const [hover, setHover] = useState<Hover | null>(null)
 
   const chartRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const plotRef = useRef<HTMLDivElement>(null)
   const width = useElementWidth(plotRef)
-  const { items, height, inView, place, beforeFold, rowAt, scrollTo } = useVirtualRows(rows, ROW, scrollRef)
+  const { items, height, inView, newRequests, place, beforeFold, rowAt, scrollTo } = useVirtualRows(
+    rows,
+    ROW,
+    scrollRef,
+  )
 
   const zoomTarget = useZoomTargets()
   const shared = zoomTarget(timeScale)
@@ -103,6 +115,7 @@ export function WaterfallChart({ rows }: { rows: ListRow[] }) {
 
   // A closer look at one second is of no use while the rows in view are about another.
   useZoomSettled(() => {
+    if (following) return
     const isOnChart = (row: ListRow) => isRequest(row) && clip(targetOf(row).scale, spanOf(row)) !== null
     const scales = new Map(inView.map((row) => [targetOf(row).id, targetOf(row).scale]))
     if (![...scales.values()].some(isZoomed) || inView.some(isOnChart)) return
@@ -126,7 +139,7 @@ export function WaterfallChart({ rows }: { rows: ListRow[] }) {
     <div
       ref={chartRef}
       {...handlers}
-      className="flex min-h-0 flex-1 touch-pan-y flex-col [--label:9rem] sm:[--label:18.75rem]"
+      className="relative flex min-h-0 flex-1 touch-pan-y flex-col [--label:9rem] sm:[--label:18.75rem]"
     >
       {!grouped && (
         // Leaves the same room for a scrollbar as the rows do.
@@ -201,6 +214,7 @@ export function WaterfallChart({ rows }: { rows: ListRow[] }) {
           })}
         </div>
       </div>
+      <NewRequests count={newRequests} />
       {hover && !band && <PhaseTooltip {...hover} />}
     </div>
   )

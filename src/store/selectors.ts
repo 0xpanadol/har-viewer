@@ -7,6 +7,7 @@ import {
   CRITERIA_KEYS,
   EMPTY_CRITERIA,
   filterEntries,
+  newestSide,
   pinFirst,
   sortEntries,
   type FilterCriteria,
@@ -18,6 +19,7 @@ import { validateHar } from '@/har/validate'
 import { memoizeOne } from '@/lib/memo'
 import { pick } from '@/lib/pick'
 import { useAppStore, type AppState } from './index'
+import { isFollowing } from './live-slice'
 
 /*
  * Derived data is computed once per relevant state change and shared by every subscriber.
@@ -103,6 +105,13 @@ export const selectListedEntries = (s: AppState): Entry[] =>
 const checkedAmong = memoizeOne((entries: Entry[], checked: ReadonlySet<number>) =>
   entries.filter((e) => checked.has(e.id)).map((e) => e.id),
 )
+
+/** Which end of the list to stay at to follow a live capture; null when not to. */
+export const selectFollowedSide = (s: AppState) => (isFollowing(s) ? newestSide(s.sort) : null)
+
+const seenIds = memoizeOne((entries: Entry[] | null) => new Set(entries?.map((e) => e.id)))
+/** Ids of what had come in when the list stopped following a live capture. */
+export const selectSeenSet = (s: AppState): ReadonlySet<number> => seenIds(s.seenEntries)
 
 /** Ticks outlive filter changes, so some may be out of sight. Deleting only ever applies to these. */
 export const selectVisibleCheckedIds = (s: AppState): number[] =>

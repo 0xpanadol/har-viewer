@@ -222,6 +222,13 @@ export function sortEntries(entries: Entry[], { column, direction }: SortState):
     .map(({ entry }) => entry)
 }
 
+/** Which end of a list in this order the newest requests are at; null when they could be anywhere. */
+export function newestSide({ column, direction }: SortState): 'start' | 'end' | null {
+  if (column === null) return 'end'
+  if (column !== 'start') return null
+  return direction === 'asc' ? 'end' : 'start'
+}
+
 /** Pinned entries float to the top, keeping their relative order. */
 export function pinFirst(entries: Entry[], pinned: ReadonlySet<number>): Entry[] {
   if (!pinned.size) return entries

@@ -26,6 +26,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['K', '/', '↑'], label: 'Previous request' },
       { keys: ['Home', '/', 'End'], label: 'First / last request' },
       { keys: ['PgUp', '/', 'PgDn'], label: 'Jump 20 requests' },
+      { keys: ['L'], label: 'Follow the new requests of a live capture' },
       { keys: ['↵'], label: 'Open or close the inspector' },
       { keys: ['Esc'], label: 'Close inspector / clear selection' },
       { keys: ['Shift', '←', '/', '→'], label: 'Resize a column (on its heading)' },

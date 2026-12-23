@@ -4,6 +4,8 @@ import { EMPTY_CRITERIA } from '@/har/filter'
 import { mergeLog } from '@/har/merge'
 import { captureRange, growRange, toEntries, toEntry } from '@/har/parse'
 import type { CaptureRange, Entry, HarEntry, HarLog, WebSocketMessage } from '@/har/types'
+import { endingAt } from '@/lib/time-scale'
+import { isFollowing } from './live-slice'
 import type { SessionState } from './session-state'
 import type { SliceCreator } from './types'
 
@@ -84,6 +86,7 @@ const RESET_PER_FILE = {
   collapsedPages: [],
   scrollTop: 0,
   zooms: {},
+  seenEntries: null,
   inspectorOpen: false,
 }
 
@@ -278,7 +281,13 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     }
     let nextRange = range
     for (const e of byId.values()) nextRange = growRange(nextRange, e)
-    set({ entries: nextEntries, range: nextRange, ...annotatedWith(get(), [...byId.values()], existingById) })
+    set({
+      entries: nextEntries,
+      range: nextRange,
+      // A closer look at the last seconds stays one.
+      ...(isFollowing(get()) && { zooms: endingAt(get().zooms, nextRange.end) }),
+      ...annotatedWith(get(), [...byId.values()], existingById),
+    })
   },
 
   appendLiveWsMessages: (id, messages) => {

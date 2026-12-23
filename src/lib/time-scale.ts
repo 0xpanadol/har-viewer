@@ -68,3 +68,13 @@ export function moveTo({ whole, shown }: TimeScale, { start }: Span): Span {
   const from = start - lengthOf(shown) / 10
   return fitInto(whole, { start: from, end: from + lengthOf(shown) })
 }
+
+/** Whether a span has what comes last, up to this point in time. */
+export const isLast = ({ end }: Span, last: number) => end > last - SHORTEST / 2
+
+/** Moves every span so that it ends at a point in time. */
+export function endingAt(spans: Readonly<Record<string, Span>>, end: number): Record<string, Span> {
+  return Object.fromEntries(
+    Object.entries(spans).map(([key, span]) => [key, { start: end - lengthOf(span), end }]),
+  )
+}

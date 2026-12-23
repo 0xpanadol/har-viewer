@@ -1,4 +1,5 @@
 import {
+  ArrowDownToLine,
   Bookmark,
   CircleAlert,
   Code,
@@ -57,6 +58,7 @@ import { useAppStore, type AppState } from '@/store'
 import {
   selectAnnotations,
   selectFacets,
+  selectFollowedSide,
   selectPages,
   selectSelectedEntry,
   selectVisibleCheckedIds,
@@ -65,7 +67,7 @@ import {
 import { diffPartner, openDiff, tickedPair } from '../diff/diff-partner'
 import { facetText, filterRequests, hide, showOnly } from '../filters/filter-actions'
 import { COLUMNS } from '../requests/columns'
-import { VIEWS } from '../shell/views'
+import { VIEWS, viewById } from '../shell/views'
 
 export interface Command {
   id: string
@@ -98,6 +100,7 @@ export function buildCommands(state: AppState): CommandGroup[] {
   const checkedCount = state.checkedIds.length
   const deletable = selectVisibleCheckedIds(state).length
   const pages = selectPages(state)
+  const following = selectFollowedSide(state) !== null
   const { notes, pins } = selectAnnotations(state)
   const target = checkedCount ? `${checkedCount} selected` : `${selectVisibleEntries(state).length} visible`
 
@@ -423,6 +426,21 @@ export function buildCommands(state: AppState): CommandGroup[] {
           store().toggleColumn(id)
         },
       })),
+      ...(state.source === 'live'
+        ? [
+            {
+              id: 'p-follow',
+              label: following ? 'Stop following new requests' : 'Follow new requests',
+              icon: ArrowDownToLine,
+              shortcut: ['L'],
+              keywords: ['live', 'latest', 'scroll', 'tail'],
+              run: () => {
+                if (!viewById(store().view).filtered) store().setView('requests')
+                store().setFollowing(!following)
+              },
+            },
+          ]
+        : []),
       ...(pages.length > 1
         ? [
             {

@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn'
 import { formatNumber } from '@/lib/format'
 import { useAppStore } from '@/store'
 import { useCriteria, useVisibleEntries } from '@/store/selectors'
+import { FollowButton } from '../live/follow-button'
 import { ActiveFilters } from './active-filters'
 import { KindBar } from './kind-bar'
 import { SearchField } from './search-field'
@@ -51,6 +52,7 @@ export function FilterToolbar({ actions }: { actions?: ReactNode }) {
               </>
             )}
           </span>
+          <FollowButton />
           {actions}
         </div>
       </div>

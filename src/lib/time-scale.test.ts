@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { clip, closeUp, fractionOf, isZoomed, moveBy, moveTo, reframe, scaleOf, timeAt } from './time-scale'
+import {
+  clip,
+  closeUp,
+  endingAt,
+  fractionOf,
+  isLast,
+  isZoomed,
+  moveBy,
+  moveTo,
+  reframe,
+  scaleOf,
+  timeAt,
+} from './time-scale'
 
 const whole = { start: 1000, end: 2000 }
 const zoomed = scaleOf(whole, { start: 1400, end: 1600 })
@@ -87,4 +99,13 @@ it('takes a closer look at a span', () => {
 it('moves to a span as it is', () => {
   expect(moveTo(zoomed, { start: 1720, end: 1990 })).toEqual({ start: 1700, end: 1900 })
   expect(moveTo(zoomed, { start: 1010, end: 1011 })).toEqual({ start: 1000, end: 1200 })
+})
+
+it('keeps up with a scale that grows', () => {
+  expect(isLast({ start: 1400, end: 1999.8 }, 2000)).toBe(true)
+  expect(isLast({ start: 1400, end: 1900 }, 2000)).toBe(false)
+  expect(endingAt({ a: { start: 1900, end: 2000 }, b: { start: 1500, end: 2000 } }, 2300)).toEqual({
+    a: { start: 2200, end: 2300 },
+    b: { start: 1800, end: 2300 },
+  })
 })

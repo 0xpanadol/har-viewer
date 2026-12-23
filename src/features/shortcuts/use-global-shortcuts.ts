@@ -4,7 +4,7 @@ import { persistSession } from '@/services/capture'
 import { deleteSelection, undoDelete } from '@/services/entry-actions'
 import { moveSelection } from '@/services/navigation'
 import { useAppStore } from '@/store'
-import { selectPages, selectSelectedEntry } from '@/store/selectors'
+import { selectFollowedSide, selectPages, selectSelectedEntry } from '@/store/selectors'
 import { openFromPicker } from '../command/commands'
 import { SEARCH_INPUT_ID } from '../filters/search-field'
 import { FIND_INPUT_ID } from '../inspector/find-bar'
@@ -108,6 +108,10 @@ function handleKey(e: KeyboardEvent): boolean {
     case 'g':
       if (!navigable || selectPages(s).length < 2) return false
       s.setGroupByPage(!s.groupByPage)
+      return true
+    case 'l':
+      if (!navigable || s.source !== 'live') return false
+      s.setFollowing(selectFollowedSide(s) === null)
       return true
     case 'j':
     case 'ArrowDown':
