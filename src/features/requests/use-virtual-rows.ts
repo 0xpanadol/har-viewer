@@ -4,6 +4,7 @@ import { isHeading, type ListRow } from '@/har/pages'
 import { useAppStore } from '@/store'
 import { selectPinnedSet, useCriteria } from '@/store/selectors'
 import { useLiveScroll } from '../live/use-live-scroll'
+import { useBulkActionsSpace } from './use-bulk-actions-space'
 
 /** Where a row goes. */
 export interface Placement {
@@ -42,6 +43,11 @@ export function useVirtualRows(
   const criteria = useCriteria()
   const headings = useMemo(() => rows.flatMap((row, i) => (isHeading(row) ? i : [])), [rows])
   const grouped = headings.length > 0
+  const selectedIndex = useMemo(
+    () => rows.findIndex((row) => !isHeading(row) && row.id === selectedId),
+    [rows, selectedId],
+  )
+  const endSpace = useBulkActionsSpace()
 
   // TanStack Virtual is opaque to the React Compiler, which therefore skips this hook. Components
   // only get what it returns, never the virtualizer, whose reference doesn't change when it does.
@@ -60,13 +66,18 @@ export function useVirtualRows(
     ),
     // A row is only in view below the heading that sticks to the top.
     scrollPaddingStart: grouped ? rowHeight : 0,
+    scrollPaddingEnd: endSpace,
+    paddingEnd: endSpace,
     rangeExtractor: useCallback(
       (range: Range) => {
-        const indexes = defaultRangeExtractor(range)
+        const indexes = new Set(defaultRangeExtractor(range))
         const stuck = headings.findLast((index) => index <= range.startIndex)
-        return stuck === undefined || indexes.includes(stuck) ? indexes : [stuck, ...indexes]
+        if (stuck !== undefined) indexes.add(stuck)
+        // Screen readers are told that this is the row the keyboard is on.
+        if (selectedIndex >= 0) indexes.add(selectedIndex)
+        return [...indexes].toSorted((a, b) => a - b)
       },
-      [headings],
+      [headings, selectedIndex],
     ),
   })
   const { startIndex, endIndex } = virtualizer.range ?? { startIndex: 0, endIndex: -1 }
@@ -82,9 +93,7 @@ export function useVirtualRows(
   // When the selection moves, or a filter, sort, pin or grouping rearranges the rows. Not whenever
   // the rows change: a live capture adds some all the time while the user scrolls.
   const revealSelection = useEffectEvent(() => {
-    if (selectedId === null) return
-    const index = rows.findIndex((row) => !isHeading(row) && row.id === selectedId)
-    if (index >= 0) quietly(() => virtualizer.scrollToIndex(index, { align: 'auto' }))
+    if (selectedIndex >= 0) quietly(() => virtualizer.scrollToIndex(selectedIndex, { align: 'auto' }))
   })
   useEffect(() => revealSelection(), [selectedId, criteria, sort, pinned, grouped])
 

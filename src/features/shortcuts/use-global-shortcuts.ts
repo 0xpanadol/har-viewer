@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { isEditableTarget, isModKey, isOverlayOpen } from '@/lib/platform'
 import { persistSession } from '@/services/capture'
-import { deleteSelection, undoDelete } from '@/services/entry-actions'
+import { deleteSelected, deleteSelection, undoDelete } from '@/services/entry-actions'
 import { moveSelection } from '@/services/navigation'
 import { useAppStore } from '@/store'
 import { selectFollowedSide, selectPages, selectSelectedEntry } from '@/store/selectors'
@@ -137,7 +137,7 @@ function handleKey(e: KeyboardEvent): boolean {
       return true
     case 'Escape':
       if (s.inspectorOpen) s.setInspectorOpen(false)
-      else if (s.checkedIds.length) s.clearChecked()
+      else if (navigable && s.checkedIds.length) s.clearChecked()
       else if (selected !== null) s.clearSelection()
       else return false
       return true
@@ -147,7 +147,8 @@ function handleKey(e: KeyboardEvent): boolean {
       return true
     case 'Delete':
     case 'Backspace':
-      return deleteSelection()
+      // Which rows are ticked can't be seen in the other views.
+      return navigable ? deleteSelection() : deleteSelected()
   }
 
   if (selected === null) return false

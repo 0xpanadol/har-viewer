@@ -14,25 +14,30 @@ import { useAppStore } from '@/store'
 import { selectVisibleCheckedIds } from '@/store/selectors'
 import { openDiff, tickedPair } from '../diff/diff-partner'
 import { ExportAnnotationsItem } from './export-annotations-item'
+import { viewById } from './views'
 
-/** Floating bulk-action bar (Linear/Gmail pattern) shown while rows are ticked. */
+/** Floating bulk-action bar (Linear/Gmail pattern) shown while rows are ticked, in the views that list them. */
 export function SelectionBar() {
   const checkedIds = useAppStore((s) => s.checkedIds)
   const visible = useAppStore((s) => selectVisibleCheckedIds(s).length)
   const clearChecked = useAppStore((s) => s.clearChecked)
-  if (!checkedIds.length) return null
+  const listed = useAppStore((s) => viewById(s.view).filtered)
+  if (!checkedIds.length || !listed) return null
   const hidden = checkedIds.length - visible
 
   const exportAs = (format: Parameters<typeof exportEntries>[0]) =>
     exportEntries(format, exportTarget().entries, 'selected')
 
   return (
-    <div
-      role="toolbar"
-      aria-label="Bulk actions"
+    <section
+      aria-label="Selected requests"
       className="pointer-events-none fixed inset-x-0 bottom-10 z-40 flex justify-center px-4"
     >
-      <div className="pointer-events-auto flex animate-in items-center gap-1 rounded-xl bg-popover p-1.5 shadow-overlay fade-in-0 slide-in-from-bottom-2">
+      <div
+        role="toolbar"
+        aria-label="Bulk actions"
+        className="pointer-events-auto flex animate-in items-center gap-1 rounded-xl bg-popover p-1.5 shadow-overlay fade-in-0 slide-in-from-bottom-2"
+      >
         <span className="px-2 text-xs font-medium whitespace-nowrap tabular">
           {formatNumber(checkedIds.length)} selected
           {hidden > 0 && (
@@ -100,6 +105,6 @@ export function SelectionBar() {
           </Button>
         </Tooltip>
       </div>
-    </div>
+    </section>
   )
 }

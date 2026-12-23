@@ -5,6 +5,7 @@ import { useElementWidth } from '@/hooks/use-element-size'
 import { clip, isZoomed } from '@/lib/time-scale'
 import { useAppStore } from '@/store'
 import { selectPages, selectTimeScale, selectVisiblePages, useSelectedEntry } from '@/store/selectors'
+import { useBulkActionsSpace } from '../requests/use-bulk-actions-space'
 import { PhaseTooltip } from '../waterfall/phase-tooltip'
 import { useZoomGestures } from '../zoom/use-zoom-gestures'
 import { useZoomKeys, zoomBy } from '../zoom/use-zoom-keys'
@@ -23,6 +24,7 @@ export function TimelineChart({ entries }: { entries: Entry[] }) {
   const hasSeveral = useAppStore((s) => selectPages(s).length > 1)
   const selected = useSelectedEntry()
   const [hover, setHover] = useState<Hover | null>(null)
+  const endSpace = useBulkActionsSpace()
 
   const target = useZoomTargets()(timeScale)
   const { scale } = target
@@ -64,6 +66,7 @@ export function TimelineChart({ entries }: { entries: Entry[] }) {
       <div
         ref={chartRef}
         {...handlers}
+        style={{ paddingBottom: endSpace }}
         className="relative min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto [--label:9rem] sm:[--label:15rem]"
       >
         <div className="sticky top-0 z-10 flex h-8 border-b bg-panel text-xs text-muted-foreground">
