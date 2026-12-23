@@ -16,6 +16,8 @@ type EntryOverrides = {
   responseBody?: string
   redirectURL?: string
   initiator?: string
+  bodySize?: number
+  transferSize?: number
 }
 
 /** Minimal valid HAR entry for tests; every field can be overridden. */
@@ -48,7 +50,8 @@ export function harEntry(o: EntryOverrides = {}): HarEntry {
       },
       redirectURL: o.redirectURL ?? '',
       headersSize: 100,
-      bodySize: o.size ?? 1000,
+      bodySize: o.bodySize ?? o.size ?? 1000,
+      ...(o.transferSize === undefined ? {} : { _transferSize: o.transferSize }),
     },
     timings: { blocked: 0, dns: -1, connect: -1, ssl: -1, send: 1, wait: o.wait ?? 50, receive: 10 },
     ...(o.initiator ? { _initiator: { type: 'parser', url: o.initiator } } : {}),

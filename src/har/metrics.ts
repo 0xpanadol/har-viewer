@@ -7,6 +7,7 @@ const bytes = (n: number) => Math.max(0, n)
 export interface CaptureSummary {
   requests: number
   contentBytes: number
+  /** -1 when the capture doesn't say how much was transferred. */
   transferredBytes: number
   finish: number
   domContentLoaded: number | null
@@ -20,12 +21,12 @@ export function summarize(entries: readonly Entry[], log: HarLog | null): Captur
   const page = log?.pages?.[0]?.pageTimings
   const positive = (v: number | undefined) => (v !== undefined && v > 0 ? v : null)
   let contentBytes = 0
-  let transferredBytes = 0
+  let transferredBytes = entries.length ? -1 : 0
   let errors = 0
   const domains = new Set<string>()
   for (const e of entries) {
     contentBytes += bytes(e.size)
-    transferredBytes += bytes(e.transferSize)
+    if (e.transferSize >= 0) transferredBytes = bytes(transferredBytes) + e.transferSize
     if (!e.pending && (e.status >= 400 || e.status === 0)) errors++
     domains.add(e.host)
   }
@@ -108,7 +109,8 @@ export function profilePerformance(entries: readonly Entry[]): PerformanceProfil
       else if (e.status >= 200 && e.status < 400) fresh++
       if (e.status >= 300 && e.status < 400 && e.status !== 304) redirects++
       const encoded = findHeader(e.raw.response?.headers, 'content-encoding')
-      const body = e.raw.response?.bodySize ?? -1
+      const bodySize = e.raw.response?.bodySize ?? -1
+      const body = bodySize >= 0 ? bodySize : e.transferSize
       const decoded = e.raw.response?.content?.size ?? -1
       if (encoded) {
         compressed++

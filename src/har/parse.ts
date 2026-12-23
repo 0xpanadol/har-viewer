@@ -70,6 +70,8 @@ function contentSize(e: HarEntry): number {
 }
 
 function transferSize(e: HarEntry): number {
+  const reported = e.response?._transferSize ?? -1
+  if (reported >= 0) return reported
   const body = e.response?.bodySize ?? -1
   const headers = e.response?.headersSize ?? -1
   if (body < 0) return -1

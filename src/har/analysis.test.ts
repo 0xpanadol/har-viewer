@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { diffCaptures, diffHeaders } from './compare'
-import { profilePerformance } from './metrics'
+import { profilePerformance, summarize } from './metrics'
 import { buildInitiatorTree } from './initiators'
 import { detectIssues, type IssueCheck } from './issues'
 import {
@@ -15,6 +15,7 @@ import {
 import { createSampleLog } from './sample'
 import { entry, harEntry } from './test-utils'
 import { phaseSegments } from './timings'
+import type { Entry } from './types'
 import { validateHar } from './validate'
 
 describe('parse', () => {
@@ -66,6 +67,35 @@ describe('parse', () => {
     expect(r1).toEqual({ start: e.startTime, end: e.startTime + 50 })
     const e2 = entry(2, { start: 200, time: 30 })
     expect(growRange(r1, e2)).toEqual({ start: e.startTime, end: e2.startTime + 30 })
+  })
+})
+
+describe('transferred bytes', () => {
+  // What Chrome exports for HTTP/2 and HTTP/3: no body size, the real total in `_transferSize`.
+  const http2 = { size: 9000, bodySize: -1, transferSize: 2500 }
+
+  it('uses the total Chrome reports over the sizes it may leave out', () => {
+    expect(entry(0, http2).transferSize).toBe(2500)
+    expect(entry(0, { bodySize: 400, transferSize: 520 }).transferSize).toBe(520)
+  })
+
+  it('falls back to headers plus body, and stays unknown without either', () => {
+    expect(entry(0, { bodySize: 400 }).transferSize).toBe(500)
+    expect(entry(0, { bodySize: 400, transferSize: -1 }).transferSize).toBe(500)
+    expect(entry(0, { bodySize: -1 }).transferSize).toBe(-1)
+  })
+
+  it('adds up what is known and only reports unknown when nothing is', () => {
+    const total = (entries: Entry[]) => summarize(entries, null).transferredBytes
+    expect(total([entry(0, http2), entry(1, { bodySize: -1 }), entry(2, http2)])).toBe(5000)
+    expect(total([entry(0, { bodySize: -1 })])).toBe(-1)
+    expect(total([])).toBe(0)
+  })
+
+  it('counts HTTP/2 responses towards compression savings', () => {
+    const gzip = [{ name: 'content-encoding', value: 'gzip' }]
+    const profile = profilePerformance([entry(0, { ...http2, size: 10_000, responseHeaders: gzip })])
+    expect(profile.compressionSavings).toBeCloseTo(0.75)
   })
 })
 

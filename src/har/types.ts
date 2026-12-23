@@ -61,6 +61,8 @@ export interface HarResponse {
   redirectURL: string
   headersSize: number
   bodySize: number
+  /** Chrome: bytes received, headers included. Set even when `bodySize` is unknown (HTTP/2 and HTTP/3). */
+  _transferSize?: number
   _pending?: boolean
 }
 
