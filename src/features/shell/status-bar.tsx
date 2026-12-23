@@ -6,7 +6,7 @@ import { MOD } from '@/lib/platform'
 import { persistSession } from '@/services/capture'
 import { undoDelete } from '@/services/entry-actions'
 import { useAppStore } from '@/store'
-import { useVisibleEntries } from '@/store/selectors'
+import { selectIsDirty, useVisibleEntries } from '@/store/selectors'
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -19,7 +19,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 export function StatusBar() {
   const entries = useAppStore((s) => s.entries)
   const log = useAppStore((s) => s.log)
-  const isDirty = useAppStore((s) => s.isDirty)
+  const isDirty = useAppStore(selectIsDirty)
   const canUndo = useAppStore((s) => s.undoStack.length > 0)
   const openDialog = useAppStore((s) => s.openDialog)
   const visible = useVisibleEntries()
@@ -51,7 +51,7 @@ export function StatusBar() {
         {isDirty && (
           <span className="flex items-center gap-2 text-warning">
             <span className="size-1.5 rounded-full bg-warning" />
-            <span className="hidden sm:inline">Unsaved deletions</span>
+            <span className="hidden sm:inline">Unsaved changes</span>
             <button
               type="button"
               onClick={() => void persistSession({ notify: true })}

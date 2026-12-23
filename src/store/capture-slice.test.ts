@@ -6,7 +6,7 @@ import type { HarEntry } from '@/har/types'
 import { createCaptureSlice } from './capture-slice'
 import { createFilterSlice } from './filter-slice'
 import { createSelectionSlice } from './selection-slice'
-import { selectValidation } from './selectors'
+import { selectIsDirty, selectValidation } from './selectors'
 import type { AppState } from './types'
 import { createUiSlice } from './ui-slice'
 
@@ -46,6 +46,60 @@ function openTestCapture(entries: HarEntry[], ids?: number[]) {
   useTestStore.getState().openCapture({ log, fileName: 'test.har', ids, restore: ids !== undefined })
   return useTestStore
 }
+
+describe('unsaved changes', () => {
+  const open = () => {
+    const useTestStore = openTestCapture([harEntry(), harEntry(), harEntry()])
+    return {
+      isDirty: () => selectIsDirty(useTestStore.getState()),
+      remove: (id: number) => useTestStore.getState().removeEntries([id], null),
+      undo: () => useTestStore.getState().undoRemove(),
+      save: () => useTestStore.getState().markSaved(useTestStore.getState().entries),
+      store: useTestStore,
+    }
+  }
+
+  it('tracks a deletion until it is undone', () => {
+    const { isDirty, remove, undo } = open()
+    expect(isDirty()).toBe(false)
+    remove(0)
+    expect(isDirty()).toBe(true)
+    undo()
+    expect(isDirty()).toBe(false)
+  })
+
+  it('flags an undo of a deletion that was already saved', () => {
+    const { isDirty, remove, undo, save } = open()
+    remove(0)
+    save()
+    expect(isDirty()).toBe(false)
+    undo()
+    expect(isDirty()).toBe(true)
+    save()
+    expect(isDirty()).toBe(false)
+  })
+
+  it('is clean again once undo returns to the saved state', () => {
+    const { isDirty, remove, undo, save } = open()
+    remove(0)
+    save()
+    remove(1)
+    expect(isDirty()).toBe(true)
+    undo()
+    expect(isDirty()).toBe(false)
+  })
+
+  it('never applies without a capture or to live streams, which are not saved', () => {
+    const { isDirty, remove, store } = open()
+    store.getState().closeCapture()
+    expect(isDirty()).toBe(false)
+    store.getState().openLive({ label: 'Live Test' })
+    store.getState().upsertLiveEntries([{ id: 1, entry: harEntry() }])
+    expect(isDirty()).toBe(false)
+    remove(1)
+    expect(isDirty()).toBe(false)
+  })
+})
 
 describe('validation', () => {
   const flaggedIds = (store: ReturnType<typeof openTestCapture>) =>

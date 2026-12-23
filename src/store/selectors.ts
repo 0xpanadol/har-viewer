@@ -116,6 +116,12 @@ const validation = memoizeOne(validateHar)
 export const selectValidation = (s: AppState): ValidationIssue[] =>
   s.log && s.source !== 'live' ? validation(s.log, s.entries) : NO_VALIDATION
 
+/**
+ * Whether the capture differs from the saved session. Entry lists are never mutated and undo
+ * reinstates the previous list, so comparing references is exact.
+ */
+export const selectIsDirty = (s: AppState): boolean => s.savedEntries !== null && s.entries !== s.savedEntries
+
 /* ─── Hooks ─── */
 
 export const useVisibleEntries = () => useAppStore(selectVisibleEntries)

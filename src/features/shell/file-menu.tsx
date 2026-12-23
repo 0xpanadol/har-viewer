@@ -23,13 +23,14 @@ import { formatNumber } from '@/lib/format'
 import { MOD } from '@/lib/platform'
 import { closeCapture, loadComparison, mergeFile, openSample, persistSession } from '@/services/capture'
 import { useAppStore } from '@/store'
+import { selectIsDirty } from '@/store/selectors'
 import { openFromPicker } from '../command/commands'
 
 export function FileMenu() {
   const fileName = useAppStore((s) => s.fileName)
   const count = useAppStore((s) => s.entries.length)
   const creator = useAppStore((s) => s.log?.creator)
-  const isDirty = useAppStore((s) => s.isDirty)
+  const isDirty = useAppStore(selectIsDirty)
   const source = useAppStore((s) => s.source)
 
   return (

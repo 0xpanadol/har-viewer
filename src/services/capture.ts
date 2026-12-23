@@ -35,7 +35,7 @@ async function parseWithProgress(file: File): Promise<HarLog> {
 
 /** Commits the current capture (including deletions) so a reload restores it. */
 export async function persistSession({ notify = false } = {}): Promise<void> {
-  const { log, entries, fileName, source, markSaved } = store()
+  const { log, entries, fileName, source } = store()
   if (!log || source === 'live') return
   await writeSession({
     fileName,
@@ -43,7 +43,8 @@ export async function persistSession({ notify = false } = {}): Promise<void> {
     ids: entries.map((e) => e.id),
     savedAt: Date.now(),
   })
-  markSaved()
+  // Another capture may have been opened while this one was being written.
+  if (store().log === log) store().markSaved(entries)
   if (notify) toast.success('Session saved', { description: 'Deletions are kept across reloads.' })
 }
 

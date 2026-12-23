@@ -42,8 +42,8 @@ export interface CaptureSlice {
   log: HarLog | null
   entries: Entry[]
   range: CaptureRange
-  /** Deletions not yet committed to the saved session. */
-  isDirty: boolean
+  /** The entries the saved session holds; null when there is nothing to save (no capture, or live). */
+  savedEntries: Entry[] | null
   undoStack: Entry[][]
   comparison: Comparison | null
   loading: LoadingState | null
@@ -55,7 +55,8 @@ export interface CaptureSlice {
   closeCapture: () => void
   removeEntries: (ids: readonly number[], nextSelectedId: number | null) => void
   undoRemove: () => boolean
-  markSaved: () => void
+  /** Records which entries were written to the saved session. */
+  markSaved: (entries: Entry[]) => void
   setComparison: (comparison: Comparison | null) => void
   setLive: (live: LiveInfo | null) => void
   openLive: (input: { label: string; creator?: { name: string; version: string } }) => void
@@ -79,7 +80,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
   log: null,
   entries: [],
   range: { start: 0, end: 0 },
-  isDirty: false,
+  savedEntries: null,
   undoStack: [],
   comparison: null,
   loading: null,
@@ -97,7 +98,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       fileName,
       entries,
       range: captureRange(entries),
-      isDirty: false,
+      savedEntries: entries,
       undoStack: [],
       comparison: null,
       loading: null,
@@ -113,7 +114,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       fileName: '',
       entries: [],
       range: { start: 0, end: 0 },
-      isDirty: false,
+      savedEntries: null,
       undoStack: [],
       comparison: null,
       ...RESET_PER_FILE,
@@ -126,7 +127,6 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     set({
       entries: entries.filter((e) => !doomed.has(e.id)),
       undoStack: [...undoStack.slice(-(UNDO_LIMIT - 1)), entries],
-      isDirty: true,
       checkedIds: checkedIds.filter((id) => !doomed.has(id)),
       ...(selectedId !== null && doomed.has(selectedId)
         ? { selectedId: nextSelectedId, inspectorOpen: nextSelectedId !== null && get().inspectorOpen }
@@ -138,11 +138,11 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     const { undoStack } = get()
     const previous = undoStack.at(-1)
     if (!previous) return false
-    set({ entries: previous, undoStack: undoStack.slice(0, -1), isDirty: undoStack.length > 1 })
+    set({ entries: previous, undoStack: undoStack.slice(0, -1) })
     return true
   },
 
-  markSaved: () => set({ isDirty: false }),
+  markSaved: (savedEntries) => set({ savedEntries }),
 
   setComparison: (comparison) => set({ comparison }),
 
@@ -161,7 +161,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       log: { version: '1.2', creator, pages: [], entries: [] },
       entries: [],
       range: { start: 0, end: 0 },
-      isDirty: false,
+      savedEntries: null,
       undoStack: [],
       comparison: null,
       loading: null,
