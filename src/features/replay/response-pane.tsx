@@ -52,6 +52,7 @@ const FIND_ID = 'replay-find'
 function Answer({ entry, note }: { entry: Entry; note?: ReactNode }) {
   const headers = entry.raw.response?.headers ?? []
   const [tab, setTab] = useState('body')
+  const [query, setQuery] = useState('')
   useKeyPress({
     'Mod+f': () => {
       const field = document.getElementById(FIND_ID) as HTMLInputElement | null
@@ -72,6 +73,8 @@ function Answer({ entry, note }: { entry: Entry; note?: ReactNode }) {
         scope={tab}
         inputId={FIND_ID}
         placeholder={tab === 'body' ? 'Find in body…' : 'Find in headers…'}
+        query={query}
+        onQueryChange={setQuery}
         className="min-h-0 flex-1"
       >
         <TabsContent value="body" className="h-full outline-none">

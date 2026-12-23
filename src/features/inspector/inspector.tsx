@@ -34,15 +34,27 @@ const TAB_CONTENT: Record<InspectorTab, ComponentType<{ entry: Entry }>> = {
 /** Tabs whose content manages its own scrolling (toolbars stay pinned). */
 const SELF_SCROLLING = new Set<InspectorTab>(['response'])
 
-function InspectorPanel({ entry }: { entry: Entry }) {
+/**
+ * What to find in a request: the same as in the list, until the user looks for something else. It stays
+ * from one request to the next.
+ */
+function useFindText() {
+  // Matches are marked by text, which a regex isn't.
+  const searched = useAppStore((s) => (s.useRegex || s.query.length < MIN_QUERY ? '' : s.query))
+  const [find, setFind] = useState({ searched, text: searched })
+  if (find.searched !== searched) setFind({ searched, text: searched })
+  return [find.text, (text: string) => setFind({ searched, text })] as const
+}
+
+interface InspectorPanelProps {
+  entry: Entry
+  find: string
+  onFindChange: (text: string) => void
+}
+
+function InspectorPanel({ entry, find, onFindChange }: InspectorPanelProps) {
   const tab = useAppStore((s) => s.inspectorTab)
   const setTab = useAppStore((s) => s.setInspectorTab)
-  // Carry a plain-text request search into the inspector so matches are highlighted immediately.
-  const [initialQuery] = useState(() => {
-    const { query: global, useRegex } = useAppStore.getState()
-    return global.length >= MIN_QUERY && !useRegex ? global : ''
-  })
-
   const tabs = inspectorTabs(entry)
   const active = tabs.some((t) => t.id === tab) ? tab : 'headers'
   const Content = TAB_CONTENT[active]
@@ -67,7 +79,8 @@ function InspectorPanel({ entry }: { entry: Entry }) {
         scope={active}
         inputId={FIND_INPUT_ID}
         placeholder="Find in headers, payload, response…"
-        initialQuery={initialQuery}
+        query={find}
+        onQueryChange={onFindChange}
         role="tabpanel"
         aria-label={active}
         className={cn('min-h-0 flex-1', SELF_SCROLLING.has(active) ? 'overflow-hidden' : 'overflow-y-auto')}
@@ -82,6 +95,7 @@ function InspectorPanel({ entry }: { entry: Entry }) {
 
 export function Inspector() {
   const entry = useSelectedEntry()
+  const [find, setFind] = useFindText()
   if (!entry) {
     return (
       <div className="flex h-full items-center bg-panel">
@@ -93,5 +107,5 @@ export function Inspector() {
       </div>
     )
   }
-  return <InspectorPanel key={entry.id} entry={entry} />
+  return <InspectorPanel key={entry.id} entry={entry} find={find} onFindChange={setFind} />
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentProps } from 'react'
+import { useRef, type ComponentProps } from 'react'
 import { FindQueryContext, OwnMatchesContext } from '@/components/find-query'
 import { FindBar } from './find-bar'
 import { useFindNavigation } from './use-find-navigation'
@@ -8,7 +8,8 @@ interface FindAreaProps extends ComponentProps<'div'> {
   scope: string
   inputId: string
   placeholder: string
-  initialQuery?: string
+  query: string
+  onQueryChange: (query: string) => void
 }
 
 /** Content with a field above it to find text in it. */
@@ -16,12 +17,12 @@ export function FindArea({
   scope,
   inputId,
   placeholder,
-  initialQuery = '',
+  query,
+  onQueryChange,
   children,
   ...props
 }: FindAreaProps) {
   const areaRef = useRef<HTMLDivElement>(null)
-  const [query, setQuery] = useState(initialQuery)
   const { count, index, ownMatches, next, previous } = useFindNavigation(areaRef, query, scope)
 
   return (
@@ -30,7 +31,7 @@ export function FindArea({
         inputId={inputId}
         placeholder={placeholder}
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={onQueryChange}
         count={count}
         index={index}
         onNext={next}
