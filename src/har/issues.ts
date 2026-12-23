@@ -1,3 +1,4 @@
+import { groupBy } from '@/lib/group-by'
 import { findHeader } from './headers'
 import type { Entry } from './types'
 
@@ -79,11 +80,16 @@ function largeResponses(entries: readonly Entry[]): IssueItem[] {
 }
 
 function renderBlocking(entries: readonly Entry[]): IssueItem[] {
-  // Heuristic: early JS/CSS that took meaningful time is likely on the critical path.
-  const byStart = entries
+  // Heuristic: early JS/CSS that took meaningful time is likely on the critical path of its page.
+  const started = new Map<string, number>()
+  const early = entries
     .toSorted((a, b) => a.startTime - b.startTime)
-    .slice(0, THRESHOLDS.renderBlockingWindow)
-  return byStart
+    .filter((e) => {
+      const nth = (started.get(e.page) ?? 0) + 1
+      started.set(e.page, nth)
+      return nth <= THRESHOLDS.renderBlockingWindow
+    })
+  return early
     .filter((e) => (e.type === 'js' || e.type === 'css') && e.time > 100)
     .map((e) => single(e, ms(e.time)))
 }
@@ -118,13 +124,11 @@ function mixedContent(entries: readonly Entry[]): IssueItem[] {
   return entries.filter((e) => e.url.startsWith('http://')).map((e) => single(e, 'http'))
 }
 
+/** Requests are duplicates within one page; opening the next one naturally repeats some. */
+export const duplicateKey = (e: Entry) => `${e.page} ${e.method} ${e.url}`
+
 function duplicates(entries: readonly Entry[]): IssueItem[] {
-  const groups = new Map<string, Entry[]>()
-  for (const e of entries) {
-    const key = `${e.method} ${e.url}`
-    groups.set(key, [...(groups.get(key) ?? []), e])
-  }
-  return [...groups.values()]
+  return [...groupBy(entries, duplicateKey).values()]
     .filter((group) => group.length > 1)
     .sort((a, b) => b.length - a.length)
     .map((group) => ({ entries: group, metric: `×${group.length}` }))
@@ -203,7 +207,7 @@ const CHECKS: CheckDefinition[] = [
     title: 'Duplicate requests',
     severity: 'info',
     run: duplicates,
-    description: 'The same method and URL requested more than once.',
+    description: 'The same method and URL requested more than once by the same page.',
   },
 ]
 

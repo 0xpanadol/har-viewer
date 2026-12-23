@@ -9,8 +9,9 @@ import {
   sortEntries,
   type FilterCriteria,
 } from '@/har/filter'
-import { detectIssues, issueCount } from '@/har/issues'
-import type { Entry, ValidationIssue } from '@/har/types'
+import { detectIssues, duplicateKey, issueCount } from '@/har/issues'
+import { isRequest, listByPage, pagesOf, rangeOfPages, type ListRow, type Page } from '@/har/pages'
+import type { CaptureRange, Entry, ValidationIssue } from '@/har/types'
 import { validateHar } from '@/har/validate'
 import { memoizeOne } from '@/lib/memo'
 import { pick } from '@/lib/pick'
@@ -51,9 +52,43 @@ const pinnedSet = asSet()
 export const selectCheckedSet = (s: AppState) => checkedSet(s.checkedIds)
 export const selectPinnedSet = (s: AppState) => pinnedSet(s.pinnedIds)
 
-/** The rows on screen: filtered, windowed, sorted, pinned first. */
+/** The requests to show: filtered, windowed, sorted, pinned first. */
 export const selectVisibleEntries = (s: AppState): Entry[] =>
   visible(selectFilteredEntries(s), s.timeWindow, s.range.start, s.sort, selectPinnedSet(s))
+
+const pages = memoizeOne(pagesOf)
+/** In the order they were opened. A capture that doesn't know about pages has a single one. */
+export const selectPages = (s: AppState): Page[] => pages(s.log?.pages, s.entries)
+
+const pagesById = memoizeOne((all: Page[]) => new Map(all.map((page) => [page.id, page])))
+export const selectPageMap = (s: AppState) => pagesById(selectPages(s))
+
+const pagesOfEntries = memoizeOne((entries: Entry[], all: Page[]) => {
+  if (all.length < 2) return entries.length ? all : []
+  const shown = new Set(entries.map((e) => e.page))
+  return all.filter((page) => shown.has(page.id))
+})
+/** Those that have requests to show. */
+export const selectVisiblePages = (s: AppState): Page[] =>
+  pagesOfEntries(selectVisibleEntries(s), selectPages(s))
+
+const timeScale = memoizeOne(rangeOfPages)
+/** What the time axis has to cover to show the visible requests along with the pages they belong to. */
+export const selectTimeScale = (s: AppState): CaptureRange => timeScale(selectVisiblePages(s))
+
+export const selectIsGrouped = (s: AppState): boolean => s.groupByPage && selectPages(s).length > 1
+
+const grouped = memoizeOne(listByPage)
+/** The visible requests, with a heading above those of each page when they are grouped. */
+export const selectRows = (s: AppState): ListRow[] =>
+  selectIsGrouped(s)
+    ? grouped(selectVisibleEntries(s), selectPages(s), selectPinnedSet(s), s.collapsedPages)
+    : selectVisibleEntries(s)
+
+const withoutHeadings = memoizeOne((rows: ListRow[]) => rows.filter(isRequest))
+/** The requests as they are listed, without those of collapsed pages. */
+export const selectListedEntries = (s: AppState): Entry[] =>
+  selectIsGrouped(s) ? withoutHeadings(selectRows(s)) : selectVisibleEntries(s)
 
 const checkedAmong = memoizeOne((entries: Entry[], checked: ReadonlySet<number>) =>
   entries.filter((e) => checked.has(e.id)).map((e) => e.id),
@@ -80,9 +115,14 @@ const annotations = memoizeOne(
 export const selectAnnotations = (s: AppState) => annotations(selectEntryMap(s), s.notes, s.pinnedIds)
 
 const duplicates = memoizeOne((entries: Entry[]) => {
-  const seen = new Map<string, number>()
-  for (const e of entries) seen.set(`${e.method} ${e.url}`, (seen.get(`${e.method} ${e.url}`) ?? 0) + 1)
-  return new Set([...seen].filter(([, n]) => n > 1).map(([key]) => key))
+  const seen = new Set<string>()
+  const repeated = new Set<string>()
+  for (const e of entries) {
+    const key = duplicateKey(e)
+    if (seen.has(key)) repeated.add(key)
+    seen.add(key)
+  }
+  return repeated
 })
 export const selectDuplicateKeys = (s: AppState) => duplicates(s.entries)
 

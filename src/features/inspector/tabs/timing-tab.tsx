@@ -3,12 +3,15 @@ import { Section } from '@/components/section'
 import { PHASES, phaseSegments } from '@/har/timings'
 import type { Entry } from '@/har/types'
 import { cn } from '@/lib/cn'
-import { formatDuration, formatTimestamp } from '@/lib/format'
+import { formatDelta, formatDuration, formatTimestamp } from '@/lib/format'
 import { useAppStore } from '@/store'
+import { selectPageMap } from '@/store/selectors'
 
 /** DevTools-style breakdown: each phase is a bar positioned where it happened within the request. */
 export function TimingTab({ entry }: { entry: Entry }) {
   const captureStart = useAppStore((s) => s.range.start)
+  const pages = useAppStore(selectPageMap)
+  const page = pages.size > 1 ? pages.get(entry.page) : undefined
   const segments = phaseSegments(entry)
   const total = segments.reduce((sum, s) => sum + s.duration, 0) || entry.time || 1
 
@@ -68,6 +71,14 @@ export function TimingTab({ entry }: { entry: Entry }) {
         <KeyValueList
           items={[
             { name: 'Started at', value: formatTimestamp(entry.raw.startedDateTime) },
+            ...(page?.number
+              ? [
+                  {
+                    name: 'After page start',
+                    value: formatDelta(entry.startTime - page.startTime, formatDuration),
+                  },
+                ]
+              : []),
             { name: 'After capture start', value: `+${formatDuration(entry.startTime - captureStart)}` },
             { name: 'Finished at', value: `+${formatDuration(entry.startTime - captureStart + entry.time)}` },
           ]}

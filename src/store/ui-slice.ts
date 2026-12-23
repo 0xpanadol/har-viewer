@@ -1,5 +1,6 @@
 import type { EntryPair } from '@/har/compare'
 import type { InspectorTab } from '@/har/search'
+import { toggled } from '@/lib/toggled'
 import type { SliceCreator } from './types'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -51,6 +52,10 @@ export interface UiSlice {
   sidebarOpen: boolean
   columns: Record<ColumnId, boolean>
   urlPreviews: boolean
+  /** Lists requests under the page they belong to, when a capture has more than one. */
+  groupByPage: boolean
+  /** Ids of the pages whose requests are folded away. */
+  collapsedPages: string[]
   diffLayout: DiffLayout
   scrollTop: number
   dialog: DialogState
@@ -62,6 +67,9 @@ export interface UiSlice {
   setSidebarOpen: (open: boolean) => void
   toggleColumn: (column: ColumnId) => void
   setUrlPreviews: (enabled: boolean) => void
+  setGroupByPage: (enabled: boolean) => void
+  togglePage: (id: string) => void
+  setCollapsedPages: (ids: string[]) => void
   setDiffLayout: (layout: DiffLayout) => void
   setScrollTop: (top: number) => void
   openDialog: (dialog: OpenDialog) => void
@@ -76,6 +84,8 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   sidebarOpen: true,
   columns: DEFAULT_COLUMNS,
   urlPreviews: true,
+  groupByPage: true,
+  collapsedPages: [],
   diffLayout: 'split',
   scrollTop: 0,
   dialog: { type: 'none' },
@@ -87,6 +97,9 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
   toggleColumn: (column) => set({ columns: { ...get().columns, [column]: !get().columns[column] } }),
   setUrlPreviews: (urlPreviews) => set({ urlPreviews }),
+  setGroupByPage: (groupByPage) => set({ groupByPage }),
+  togglePage: (id) => set({ collapsedPages: toggled(get().collapsedPages, id) }),
+  setCollapsedPages: (collapsedPages) => set({ collapsedPages }),
   setDiffLayout: (diffLayout) => set({ diffLayout }),
   setScrollTop: (scrollTop) => set({ scrollTop }),
   openDialog: (dialog) => set({ dialog }),

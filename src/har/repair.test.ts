@@ -10,7 +10,9 @@ import { responseFileName } from './file-name'
 import { EMPTY_CRITERIA, filterEntries, sortEntries, type SortColumn } from './filter'
 import { buildInitiatorTree } from './initiators'
 import { detectIssues } from './issues'
+import { mergeLog } from './merge'
 import { groupEntries, profilePerformance, summarize } from './metrics'
+import { listByPage, pagesOf } from './pages'
 import { normalizeLog, toEntries } from './parse'
 import { repairEntry } from './repair'
 import { createSampleLog } from './sample'
@@ -75,14 +77,17 @@ function useEverywhere(log: HarLog) {
   }
   computeFacets(entries)
   detectIssues(entries)
+  listByPage(entries, pagesOf(log.pages, entries), new Set([0]), [])
+  mergeLog(log, entries, log)
   buildInitiatorTree(entries)
   profilePerformance(entries)
-  summarize(entries, log)
+  summarize(entries)
   captureStats(entries)
   diffCaptures(entries, entries)
   validateHar(log, entries)
   sanitizeEntries(raw)
   buildHarDocument(raw, log)
+  toCsv(entries, pagesOf(log.pages, entries))
   toPostmanCollection(raw, 'x')
   toCsv(entries)
   toCookieHeader(raw)

@@ -13,6 +13,7 @@ describe('filters in the page address', () => {
       query: 'a&b=c #1',
       useRegex: true,
       scope: 'body' as const,
+      pages: ['page_2', '', 'a,b'],
       kinds: ['fetch', 'doc'],
       statuses: ['4xx'],
       urls: ['x.com/a,b', 'x.com/c&d'],

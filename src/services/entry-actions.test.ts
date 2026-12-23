@@ -43,4 +43,14 @@ describe('deleteSelection', () => {
     expect(deleteSelection()).toBe(true)
     expect(ids()).toEqual([0, 1, 3])
   })
+
+  it('moves on to a request that is listed, not to one of a collapsed page', () => {
+    const pages = ['a', 'b', 'c'].map((id) => ({ id, title: id, startedDateTime: '', pageTimings: {} }))
+    const entries = pages.map((page) => harEntry({ page: page.id }))
+    store().openCapture({ log: { entries, pages }, fileName: 'test.har' })
+    store().select(0)
+    store().setCollapsedPages(['b'])
+    deleteSelection()
+    expect(store()).toMatchObject({ selectedId: 2, collapsedPages: ['b'] })
+  })
 })

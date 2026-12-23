@@ -1,12 +1,13 @@
 import { Keyboard, Undo2 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { LoadTimes } from '@/components/load-markers'
 import { summarize } from '@/har/metrics'
 import { formatBytes, formatDuration, formatNumber } from '@/lib/format'
 import { MOD } from '@/lib/platform'
 import { persistSession } from '@/services/capture'
 import { undoDelete } from '@/services/entry-actions'
 import { useAppStore } from '@/store'
-import { selectIsDirty, useVisibleEntries } from '@/store/selectors'
+import { selectIsDirty, selectPages, selectVisiblePages, useVisibleEntries } from '@/store/selectors'
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -16,36 +17,38 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+/** "3", or "1 / 3" when only some are shown. */
+const outOf = (shown: number, total: number) =>
+  shown === total ? formatNumber(total) : `${formatNumber(shown)} / ${formatNumber(total)}`
+
 export function StatusBar() {
   const entries = useAppStore((s) => s.entries)
-  const log = useAppStore((s) => s.log)
+  const pages = useAppStore(selectPages)
+  const visiblePages = useAppStore(selectVisiblePages)
   const isDirty = useAppStore(selectIsDirty)
   const canUndo = useAppStore((s) => s.undoStack.length > 0)
   const openDialog = useAppStore((s) => s.openDialog)
   const visible = useVisibleEntries()
-  const all = summarize(entries, log)
-  const shown = visible.length === entries.length ? all : summarize(visible, log)
+  const all = summarize(entries)
+  const shown = visible.length === entries.length ? all : summarize(visible)
+  // Times are those of one page, so there are none to show for several at once.
+  const page = pages.length === 1 ? pages[0] : visiblePages.length === 1 ? visiblePages[0] : undefined
+  const numbered = (list: typeof pages) => list.filter((p) => p.number > 0).length
 
   return (
     <footer className="flex h-7 shrink-0 items-center gap-4 overflow-hidden border-t bg-panel px-3 text-xs text-muted-foreground">
-      <Stat label="Requests">
-        {visible.length === entries.length
-          ? formatNumber(entries.length)
-          : `${formatNumber(visible.length)} / ${formatNumber(entries.length)}`}
-      </Stat>
+      {pages.length > 1 && <Stat label="Pages">{outOf(numbered(visiblePages), numbered(pages))}</Stat>}
+      <Stat label="Requests">{outOf(visible.length, entries.length)}</Stat>
       <Stat label="Transferred">{formatBytes(shown.transferredBytes)}</Stat>
       <span className="hidden sm:inline">
         <Stat label="Resources">{formatBytes(shown.contentBytes)}</Stat>
       </span>
       <span className="hidden md:inline">
-        <Stat label="Finish">{formatDuration(all.finish)}</Stat>
+        <Stat label="Finish">{formatDuration(page?.finish ?? all.finish)}</Stat>
       </span>
-      <span className="hidden lg:inline">
-        <Stat label="DOMContentLoaded">{formatDuration(all.domContentLoaded)}</Stat>
-      </span>
-      <span className="hidden lg:inline">
-        <Stat label="Load">{formatDuration(all.load)}</Stat>
-      </span>
+      {page && (
+        <LoadTimes page={page} full className="hidden lg:inline-flex [&>span:last-child]:font-medium" />
+      )}
 
       <div className="ml-auto flex items-center gap-3">
         {isDirty && (

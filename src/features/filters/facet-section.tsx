@@ -47,14 +47,16 @@ export function FacetSection({
   )
 }
 
-interface FacetListProps {
-  options: readonly FacetOption[]
+interface FacetListProps<Option extends FacetOption> {
+  options: readonly Option[]
   selected: readonly string[]
   hidden?: readonly string[]
   onToggle: (value: string) => void
   onOnly: (value: string) => void
   onHide: (value: string) => void
-  renderLabel?: (option: FacetOption) => ReactNode
+  renderLabel?: (option: Option) => ReactNode
+  /** What to call a value whose own text says little. */
+  nameOf?: (option: Option) => string
   /** Collapse long lists behind "Show all". */
   limit?: number
 }
@@ -65,7 +67,7 @@ const action =
 /** Faded rather than hidden, so that the keyboard can still reach them. */
 const revealed = 'pointer-fine:opacity-0 group-hover/opt:opacity-100 focus-visible:opacity-100'
 
-export function FacetList({
+export function FacetList<Option extends FacetOption>({
   options,
   selected,
   hidden = [],
@@ -73,8 +75,9 @@ export function FacetList({
   onOnly,
   onHide,
   renderLabel,
+  nameOf,
   limit,
-}: FacetListProps) {
+}: FacetListProps<Option>) {
   const [expanded, setExpanded] = useState(false)
   const shown = limit && !expanded ? options.slice(0, limit) : options
 
@@ -82,7 +85,7 @@ export function FacetList({
     <ul className="flex flex-col">
       {shown.map((option) => {
         const { value } = option
-        const name = value || '(none)'
+        const name = nameOf?.(option) ?? (value || '(none)')
         const checked = selected.includes(value)
         const isHidden = hidden.includes(value)
         return (

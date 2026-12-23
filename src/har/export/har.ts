@@ -1,13 +1,20 @@
-import type { HarEntry, HarFile, HarLog, HarNameValue } from '../types'
+import type { HarEntry, HarFile, HarLog, HarNameValue, HarPage } from '../types'
 
 const CREATOR = { name: 'HAR Viewer', version: '2.0' }
+
+/** The pages these requests belong to, or all of them when that can't be told. */
+function pagesFor(entries: readonly HarEntry[], pages: HarPage[] = []): HarPage[] {
+  const used = new Set(entries.map((e) => e.pageref))
+  const own = pages.filter((page) => used.has(page.id))
+  return own.length ? own : pages
+}
 
 export function buildHarDocument(entries: HarEntry[], source: HarLog | null, creator = CREATOR): HarFile {
   return {
     log: {
       version: source?.version || '1.2',
       creator,
-      pages: source?.pages ?? [],
+      pages: pagesFor(entries, source?.pages),
       entries,
     },
   }

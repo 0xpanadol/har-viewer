@@ -86,7 +86,7 @@ describe('transferred bytes', () => {
   })
 
   it('adds up what is known and only reports unknown when nothing is', () => {
-    const total = (entries: Entry[]) => summarize(entries, null).transferredBytes
+    const total = (entries: Entry[]) => summarize(entries).transferredBytes
     expect(total([entry(0, http2), entry(1, { bodySize: -1 }), entry(2, http2)])).toBe(5000)
     expect(total([entry(0, { bodySize: -1 })])).toBe(-1)
     expect(total([])).toBe(0)
@@ -147,6 +147,18 @@ describe('detectIssues', () => {
     expect(byId(checks, 'errors').items).toHaveLength(1)
     expect(byId(checks, 'ttfb').items[0]!.entries[0]!.id).toBe(1)
     expect(byId(checks, 'duplicates').items[0]!.metric).toBe('×2')
+  })
+
+  it('looks at every page by itself for duplicates and render-blocking resources', () => {
+    const load = (page: string, from: number) => [
+      entry(from, { page, url: 'https://x.com/app.js', mime: 'text/javascript', time: 300, start: from }),
+      ...Array.from({ length: 25 }, (_, i) =>
+        entry(from + 1 + i, { page, url: `https://x.com/${page}/${i}`, start: from + 1 + i }),
+      ),
+    ]
+    const checks = detectIssues([...load('home', 0), ...load('cart', 100)])
+    expect(byId(checks, 'duplicates').items).toEqual([])
+    expect(byId(checks, 'blocking').items.map((item) => item.entries[0]!.id)).toEqual([0, 100])
   })
 
   it('follows redirect chains to the final response', () => {

@@ -2,6 +2,7 @@ import { FACET_LABELS, FACET_VALUES, STATUS_LABELS, type FacetKind } from '@/har
 import { KIND_LABELS, type RequestKind } from '@/har/kind'
 import type { Entry, StatusGroup } from '@/har/types'
 import { useAppStore, type AppState } from '@/store'
+import { selectPageMap } from '@/store/selectors'
 import { viewById } from '../shell/views'
 
 /** Applies a filter, going to the list first from a view that doesn't show what filters do. */
@@ -19,18 +20,27 @@ export const hide = (kind: FacetKind, value: string) =>
   })
 
 /** A facet value in words, e.g. "Fetch/XHR" for `fetch` and "4xx Client error" for `4xx`. */
-export function facetText(kind: FacetKind, value: string): string {
+export function facetText(state: AppState, kind: FacetKind, value: string): string {
+  if (kind === 'pages') return selectPageMap(state).get(value)?.title || value
   if (kind === 'kinds') return KIND_LABELS[value as RequestKind]
   if (kind === 'statuses') return `${value} ${STATUS_LABELS[value as StatusGroup]}`
   return value || '(none)'
 }
 
-/** From the narrowest to the widest. */
-const REQUEST_FACETS: readonly FacetKind[] = ['urls', 'domains', 'kinds', 'types', 'statuses', 'methods']
+/** From the narrowest to the widest, with the page apart. */
+const REQUEST_FACETS: readonly FacetKind[] = [
+  'urls',
+  'domains',
+  'kinds',
+  'types',
+  'statuses',
+  'methods',
+  'pages',
+]
 
 /** What a request can be filtered by: the value it has for each facet. */
-export const facetsOf = (entry: Entry) =>
-  REQUEST_FACETS.map((kind) => {
+export const facetsOf = (state: AppState, entry: Entry) =>
+  REQUEST_FACETS.filter((kind) => kind !== 'pages' || selectPageMap(state).size > 1).map((kind) => {
     const value = FACET_VALUES[kind](entry)
-    return { kind, value, label: FACET_LABELS[kind], text: facetText(kind, value) }
+    return { kind, value, label: FACET_LABELS[kind], text: facetText(state, kind, value) }
   })

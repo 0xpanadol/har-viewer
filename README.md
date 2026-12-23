@@ -15,8 +15,9 @@ Browser DevTools are great until you need to share a network capture, dig throug
 **Explore**
 
 - **Request table** — virtualized, sortable, with columns that adapt to the space available. Pinned requests float to the top; duplicates and notes are flagged inline.
+- **Grouped by page** — when a capture covers several page loads (_Preserve log_), requests are listed under the page they belong to, with its own DOMContentLoaded, Load and finish times. Pages fold away, can be ticked, exported or deleted as a whole, and `G` turns the grouping off.
 - **Kinds of requests** — Fetch/XHR, Doc, CSS, JS, Img and the rest, one click away as in browser dev tools. Works for captures from any browser: what the file doesn't say is worked out from its headers and content.
-- **Faceted filters** — status class, method, content type and domain with live counts, plus duration and size ranges with quick presets. Show only what you pick, or hide what's in the way (a tracker's domain, a polling URL) from the sidebar, a request's menu or the command palette.
+- **Faceted filters** — page, status class, method, content type and domain with live counts, plus duration and size ranges with quick presets. Show only what you pick, or hide what's in the way (a tracker's domain, a polling URL) from the sidebar, a request's menu or the command palette.
 - **Search** — URL, headers, bodies or everything; regex and invert modes. Matching rows show where the match was (headers, request/response body, cookies).
 - **Time histogram** — requests over time, stacked by status. Drag across it to zoom the table into a time window.
 - **Saved views** — name any filter combination and reapply it to any capture. Filters are also encoded in the URL for sharing.
@@ -30,9 +31,9 @@ Browser DevTools are great until you need to share a network capture, dig throug
 
 **Analyze**
 
-- **Waterfall** — every phase for every request, with DOMContentLoaded and Load markers.
-- **Timeline** — per-domain lanes that show concurrency.
-- **Overview** — totals, status and content-type breakdowns, a group-by pivot table, caching, compression, protocol and average-timing insights, slowest and largest requests.
+- **Waterfall** — every phase for every request, with DOMContentLoaded and Load markers. Each page has a time scale of its own, so a short load stays readable in a long capture.
+- **Timeline** — per-domain lanes that show concurrency, below the pages that were open at the time.
+- **Overview** — for the whole capture or one page: totals, load times page by page, status and content-type breakdowns, a group-by pivot table, caching, compression, protocol and average-timing insights, slowest and largest requests.
 - **Issues** — automated checks for failed requests, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
 - **Initiators** — the “who requested what” tree from `_initiator` data or Referer headers.
 - **Compare** — load a second HAR to see what broke, got fixed, faster, slower, added, removed or called more often, and which endpoints answer with something else. Open any of them to see exactly what, and step through the rest with `J` / `K`.
@@ -44,7 +45,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Export** HAR, sanitized HAR (credentials, cookies, secret-looking payloads and query params redacted), CSV, Postman collection, or cookies (Netscape `cookies.txt` / JSON) — for ticked rows or everything visible.
 - **Bulk actions** — tick rows (Shift-click for ranges) for export, diff or delete. Deletes are undoable.
 - **Edit and resend** (`R`) — change the method, URL, query, headers or body of a request and send it, as often as it takes, next to what the original got. Forms and GraphQL queries are edited by field, parameters and headers can be switched off or pasted in bulk, any response can be compared with the original line by line, and the edited request copies as cURL, fetch and so on. What you don't touch is sent exactly as captured. Requests go out from your browser, so the server has to allow other sites (CORS), and nothing is sent until you press Send.
-- **Notes & pins**, **merge** several HAR files into one timeline without losing them.
+- **Notes & pins**, **merge** several HAR files into one timeline without losing them or mixing up their pages.
 - **Command palette** (`⌘/Ctrl K`) for every action, plus full keyboard navigation (`?` lists shortcuts).
 
 **Under the hood**
@@ -99,7 +100,7 @@ HAR files can contain cookies and tokens — use **Sanitized HAR** export before
 ```
 src/
   app/              App root: session restore, theme, drag & drop, global shortcuts
-  har/              Pure domain logic — parsing, filtering, search, metrics, issue checks,
+  har/              Pure domain logic — parsing, pages, filtering, search, metrics, issues,
     export/         compare, initiators, and exporters (HAR, CSV, Postman, snippets). Unit-tested.
   store/            Zustand slices (capture, filters, selection, UI) + memoized selectors
   services/         Side effects: worker parsing, IndexedDB session, exports, replay, URL state
@@ -113,6 +114,7 @@ src/
     shell/          Header, view tabs, workspace layout, status bar, bulk-action bar
     filters/        Facet sidebar, kinds bar, search field, active-filter chips, saved views
     requests/       Virtualized table, row cells, time histogram, column menu
+    pages/          What page headings share across views: fold and group buttons, menus
     inspector/      Request detail panel, tabs and response viewer
     waterfall/ timeline/ overview/ issues/ initiators/ compare/ diff/
     command/ dialogs/ replay/ shortcuts/ entry-actions/ welcome/

@@ -1,10 +1,11 @@
 import { EyeOff, X } from 'lucide-react'
 import { FACET_KINDS, FACET_LABELS, type FacetKind } from '@/har/facets'
 import type { FilterCriteria } from '@/har/filter'
+import type { Page } from '@/har/pages'
 import { cn } from '@/lib/cn'
 import { formatBytes, formatDuration, shortenStart } from '@/lib/format'
 import { useAppStore } from '@/store'
-import { useCriteria } from '@/store/selectors'
+import { selectPageMap, useCriteria } from '@/store/selectors'
 
 interface Chip {
   key: string
@@ -23,15 +24,15 @@ function rangeText(min: number | null, max: number | null, format: (n: number) =
   return `≤ ${format(max!)}`
 }
 
-function listText(kind: FacetKind, values: readonly string[]) {
-  const names = values.map((value) => value || '(none)')
+function listText(kind: FacetKind, values: readonly string[], pages: ReadonlyMap<string, Page>) {
+  const names = values.map((value) => (kind === 'pages' && pages.get(value)?.title) || value || '(none)')
   // The end of a URL tells most, and a chip has no room for two of them.
   const [shown, limit] = kind === 'urls' ? [names.map((name) => shortenStart(name, 28)), 1] : [names, 2]
   const more = shown.length > limit ? ` +${shown.length - limit}` : ''
   return { value: shown.slice(0, limit).join(', ') + more, title: names.join('\n') }
 }
 
-function buildChips(c: FilterCriteria): Chip[] {
+function buildChips(c: FilterCriteria, pages: ReadonlyMap<string, Page>): Chip[] {
   const s = useAppStore.getState
   const chips: Chip[] = []
   for (const kind of FACET_KINDS) {
@@ -40,13 +41,13 @@ function buildChips(c: FilterCriteria): Chip[] {
     const label = FACET_LABELS[kind]
     const { [kind]: picked, hidden } = c
     if (picked.length) {
-      chips.push({ key: kind, label, ...listText(kind, picked), clear: () => s().setPicked(kind, []) })
+      chips.push({ key: kind, label, ...listText(kind, picked, pages), clear: () => s().setPicked(kind, []) })
     }
     if (hidden[kind]) {
       chips.push({
         key: `hidden-${kind}`,
         label,
-        ...listText(kind, hidden[kind]),
+        ...listText(kind, hidden[kind], pages),
         hidden: true,
         clear: () => s().setHidden(kind, []),
       })
@@ -81,7 +82,7 @@ function buildChips(c: FilterCriteria): Chip[] {
 
 /** Removable summary of active facet filters (the query stays visible in the search field). */
 export function ActiveFilters() {
-  const chips = buildChips(useCriteria())
+  const chips = buildChips(useCriteria(), useAppStore(selectPageMap))
   const reset = useAppStore((s) => s.resetFilters)
   if (!chips.length) return null
 

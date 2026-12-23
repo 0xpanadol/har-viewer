@@ -75,6 +75,7 @@ const RESET_PER_FILE = {
   checkedIds: [],
   pinnedIds: [],
   notes: {},
+  collapsedPages: [],
   scrollTop: 0,
   inspectorOpen: false,
 }

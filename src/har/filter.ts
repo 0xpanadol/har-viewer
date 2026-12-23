@@ -33,6 +33,7 @@ export const EMPTY_CRITERIA: FilterCriteria = {
   useRegex: false,
   negate: false,
   scope: 'url',
+  pages: [],
   kinds: [],
   statuses: [],
   methods: [],

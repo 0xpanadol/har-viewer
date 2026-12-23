@@ -6,7 +6,7 @@ import type { Entry } from '@/har/types'
 import { baseName, downloadJson, downloadText } from '@/lib/download'
 import { pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
-import { selectVisibleEntries } from '@/store/selectors'
+import { selectPages, selectVisibleEntries } from '@/store/selectors'
 
 export type ExportFormat = 'har' | 'har-sanitized' | 'csv' | 'postman' | 'cookies-netscape' | 'cookies-json'
 
@@ -24,7 +24,8 @@ export function exportEntries(format: ExportFormat, entries: readonly Entry[], l
     toast.error('Nothing to export', { description: 'No requests match the current filters.' })
     return
   }
-  const { log, fileName } = useAppStore.getState()
+  const state = useAppStore.getState()
+  const { log, fileName } = state
   const raw = entries.map((e) => e.raw)
   const stem = `${baseName(fileName)}-${label}`
 
@@ -39,7 +40,7 @@ export function exportEntries(format: ExportFormat, entries: readonly Entry[], l
       )
       break
     case 'csv':
-      downloadText(toCsv(entries), `${stem}.csv`, 'text/csv')
+      downloadText(toCsv(entries, selectPages(state)), `${stem}.csv`, 'text/csv')
       break
     case 'postman':
       downloadText(

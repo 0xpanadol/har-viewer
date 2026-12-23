@@ -18,6 +18,7 @@ type EntryOverrides = {
   initiator?: string
   bodySize?: number
   transferSize?: number
+  page?: string
 }
 
 /** Minimal valid HAR entry for tests; every field can be overridden. */
@@ -54,10 +55,11 @@ export function harEntry(o: EntryOverrides = {}): HarEntry {
       ...(o.transferSize === undefined ? {} : { _transferSize: o.transferSize }),
     },
     timings: { blocked: 0, dns: -1, connect: -1, ssl: -1, send: 1, wait: o.wait ?? 50, receive: 10 },
+    ...(o.page === undefined ? {} : { pageref: o.page }),
     ...(o.initiator ? { _initiator: { type: 'parser', url: o.initiator } } : {}),
   }
 }
 
 export function entry(id: number, o: EntryOverrides = {}): Entry {
-  return toEntry(harEntry(o), id)
+  return toEntry(harEntry(o), id, new Set([o.page]))
 }

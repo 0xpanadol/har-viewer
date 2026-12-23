@@ -7,6 +7,7 @@ const SESSION_KEYS = [
   'view',
   'inspectorOpen',
   'inspectorTab',
+  'collapsedPages',
   'scrollTop',
   'sort',
   'selectedId',

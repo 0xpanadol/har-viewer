@@ -1,21 +1,24 @@
 import { SearchX } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Legend } from '@/components/charts'
+import { LoadMarkerLegend, LoadMarkers } from '@/components/load-markers'
+import { PageStarts } from '@/components/page-starts'
 import { TimeAxisLabels, TimeGridLines } from '@/components/time-axis'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { Entry } from '@/har/types'
+import { useElementWidth } from '@/hooks/use-element-size'
 import { cn } from '@/lib/cn'
 import { pluralize } from '@/lib/format'
-import { niceTicks } from '@/lib/ticks'
+import { niceTicks, tickCountFor } from '@/lib/ticks'
 import { useAppStore } from '@/store'
-import { useVisibleEntries } from '@/store/selectors'
+import { selectPages, selectTimeScale, selectVisiblePages, useVisibleEntries } from '@/store/selectors'
 import { FilterToolbar } from '../filters/filter-toolbar'
 import { PhaseTooltip } from '../waterfall/phase-tooltip'
 import { packLanes } from './pack-lanes'
+import { PagesLane } from './pages-lane'
 
 const BAR = 8
 const GAP = 2
-const LABEL_WIDTH = 240
 
 const barTone = (e: Entry) =>
   e.status === 0 || e.status >= 500
@@ -32,13 +35,16 @@ const LEGEND = [
 
 export function TimelineView() {
   const entries = useVisibleEntries()
-  const range = useAppStore((s) => s.range)
+  const range = useAppStore(selectTimeScale)
+  const pages = useAppStore(selectVisiblePages).filter((page) => page.number > 0)
+  const hasSeveral = useAppStore((s) => selectPages(s).length > 1)
   const selectedId = useAppStore((s) => s.selectedId)
   const [hover, setHover] = useState<{ entry: Entry; x: number; y: number } | null>(null)
 
   const lanes = packLanes(entries)
   const duration = Math.max(1, range.end - range.start)
-  const ticks = niceTicks(duration, 8)
+  const axisRef = useRef<HTMLDivElement>(null)
+  const ticks = niceTicks(duration, tickCountFor(useElementWidth(axisRef)))
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -47,7 +53,10 @@ export function TimelineView() {
         <p className="text-xs text-muted-foreground">
           Each lane is a domain; stacked bars are requests in flight at the same time.
         </p>
-        <Legend items={LEGEND} className="ml-auto" />
+        <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <Legend items={LEGEND} />
+          <LoadMarkerLegend pages={pages} />
+        </div>
       </div>
       {!entries.length ? (
         <EmptyState
@@ -57,24 +66,20 @@ export function TimelineView() {
           className="flex-1"
         />
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto" onMouseLeave={() => setHover(null)}>
+        <div
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [--label:7.5rem] sm:[--label:15rem]"
+          onMouseLeave={() => setHover(null)}
+        >
           <div className="sticky top-0 z-10 flex h-8 border-b bg-panel text-xs text-muted-foreground">
-            <div
-              className="flex shrink-0 items-center border-r px-3 font-medium"
-              style={{ width: LABEL_WIDTH }}
-            >
-              Domain
-            </div>
-            <div className="relative mx-3 flex-1">
+            <div className="flex w-(--label) shrink-0 items-center border-r px-3 font-medium">Domain</div>
+            <div ref={axisRef} className="relative mx-3 flex-1">
               <TimeAxisLabels ticks={ticks} duration={duration} />
             </div>
           </div>
+          {hasSeveral && pages.length > 0 && <PagesLane pages={pages} range={range} />}
           {lanes.map((lane) => (
             <div key={lane.host} className="flex border-b border-border/60">
-              <div
-                className="flex shrink-0 flex-col justify-center gap-0.5 border-r px-3 py-2"
-                style={{ width: LABEL_WIDTH }}
-              >
+              <div className="flex w-(--label) shrink-0 flex-col justify-center gap-0.5 border-r px-3 py-2">
                 <span className="truncate font-mono text-xs" title={lane.host}>
                   {lane.host || '(no host)'}
                 </span>
@@ -88,6 +93,11 @@ export function TimelineView() {
                 style={{ height: lane.rows.length * (BAR + GAP) + 16 }}
               >
                 <TimeGridLines ticks={ticks} duration={duration} />
+                {pages.length === 1 ? (
+                  <LoadMarkers page={pages[0]!} range={range} />
+                ) : (
+                  <PageStarts pages={pages} range={range} />
+                )}
                 {lane.rows.map((row, r) =>
                   row.map((entry) => (
                     <button
@@ -115,7 +125,7 @@ export function TimelineView() {
           ))}
         </div>
       )}
-      {hover && <PhaseTooltip entry={hover.entry} x={hover.x} y={hover.y} captureStart={range.start} />}
+      {hover && <PhaseTooltip entry={hover.entry} x={hover.x} y={hover.y} from={range.start} />}
     </div>
   )
 }

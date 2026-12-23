@@ -2,8 +2,9 @@ import { Pin } from 'lucide-react'
 import { memo, type MouseEvent } from 'react'
 import { MethodLabel, StatusCode } from '@/components/http-labels'
 import { Checkbox } from '@/components/ui/checkbox'
+import type { Page } from '@/har/pages'
 import type { MatchLocations } from '@/har/search'
-import type { Entry } from '@/har/types'
+import type { CaptureRange, Entry } from '@/har/types'
 import { cn } from '@/lib/cn'
 import { formatBytes, formatDuration } from '@/lib/format'
 import type { ColumnId } from '@/store/ui-slice'
@@ -23,8 +24,9 @@ export interface RowProps {
   note: string | undefined
   preview: boolean
   locations: MatchLocations | null
-  captureStart: number
-  captureDuration: number
+  page: Page | undefined
+  /** What the waterfall column covers. */
+  timeScale: CaptureRange
   onSelect: (entry: Entry) => void
   onCheck: (entry: Entry, shiftKey: boolean) => void
 }
@@ -125,7 +127,7 @@ export const RequestRow = memo(function RequestRow(props: RowProps) {
       )}
       {columns.waterfall && (
         <div role="gridcell" className="h-full">
-          <WaterfallCell entry={entry} start={props.captureStart} duration={props.captureDuration} />
+          <WaterfallCell entry={entry} page={props.page} range={props.timeScale} />
         </div>
       )}
     </div>

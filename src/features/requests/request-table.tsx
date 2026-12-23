@@ -1,9 +1,10 @@
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { Radio, SearchX } from 'lucide-react'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { EmptyState } from '@/components/ui/empty-state'
+import { duplicateKey } from '@/har/issues'
+import { isHeading } from '@/har/pages'
 import { bestTabForMatch, cachedMatchLocations } from '@/har/search'
 import type { Entry } from '@/har/types'
 import { useElementWidth } from '@/hooks/use-element-size'
@@ -12,18 +13,31 @@ import {
   selectCheckedSet,
   selectDuplicateKeys,
   selectEntryMap,
+  selectIsGrouped,
+  selectListedEntries,
+  selectPageMap,
   selectPinnedSet,
-  useCriteria,
+  selectRows,
+  selectTimeScale,
   useVisibleEntries,
 } from '@/store/selectors'
 import { idsBetween } from '@/store/selection-slice'
 import { EntryContextMenuContent } from '../entry-actions/entry-menus'
+import { PageContextMenuContent } from '../pages/page-menus'
 import { fitColumns, gridTemplate, ROW_HEIGHT } from './columns'
+import { PageRow } from './page-row'
 import { RequestRow } from './request-row'
 import { TableHeader } from './table-header'
+import { useVirtualRows } from './use-virtual-rows'
+
+type MenuTarget = { entryId: number } | { pageId: string }
 
 export function RequestTable() {
   const entries = useVisibleEntries()
+  const rows = useAppStore(selectRows)
+  const grouped = useAppStore(selectIsGrouped)
+  const pages = useAppStore(selectPageMap)
+  const timeScale = useAppStore(selectTimeScale)
   const source = useAppStore((s) => s.source)
   const totalCount = useAppStore((s) => s.entries.length)
   const preferredColumns = useAppStore((s) => s.columns)
@@ -33,32 +47,24 @@ export function RequestTable() {
   const notes = useAppStore((s) => s.notes)
   const duplicates = useAppStore(selectDuplicateKeys)
   const urlPreviews = useAppStore((s) => s.urlPreviews)
-  const criteria = useCriteria()
-  const { query, useRegex } = criteria
-  const sort = useAppStore((s) => s.sort)
-  const range = useAppStore((s) => s.range)
+  const query = useAppStore((s) => s.query)
+  const useRegex = useAppStore((s) => s.useRegex)
 
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const width = useElementWidth(rootRef)
-  const columns = useMemo(() => fitColumns(preferredColumns, width), [preferredColumns, width])
+  const columns = fitColumns(preferredColumns, width)
+  const template = gridTemplate(columns)
   /** The row a Shift-click extends from. By id, because sorting and filtering move rows around. */
   const anchorId = useRef<number | null>(null)
-  const [menuEntryId, setMenuEntryId] = useState<number | null>(null)
+  const [menuTarget, setMenuTarget] = useState<MenuTarget | null>(null)
   const menuEntry = useAppStore((s) =>
-    menuEntryId === null ? undefined : selectEntryMap(s).get(menuEntryId),
+    menuTarget && 'entryId' in menuTarget ? selectEntryMap(s).get(menuTarget.entryId) : undefined,
   )
-
-  // TanStack Virtual is opaque to the React Compiler, which therefore skips this component;
-  // row callbacks below are memoized by hand so RequestRow's memo() still holds.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: entries.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 12,
-    getItemKey: (index) => entries[index]?.id ?? index,
-  })
+  const menuPage =
+    menuTarget && 'pageId' in menuTarget
+      ? rows.filter(isHeading).find((heading) => heading.page.id === menuTarget.pageId)
+      : undefined
 
   // Restore the persisted scroll offset once, then keep it updated.
   useEffect(() => {
@@ -77,34 +83,24 @@ export function RequestTable() {
     }
   }, [])
 
-  // Keep the selection visible when it moves, or when a filter, sort or pin rearranges the rows.
-  // Not whenever the rows change: a live capture adds some all the time while the user scrolls.
-  const revealSelection = useEffectEvent(() => {
-    if (selectedId === null) return
-    const index = entries.findIndex((e) => e.id === selectedId)
-    if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' })
-  })
-  useEffect(() => revealSelection(), [selectedId, criteria, sort, pinned])
+  // After the offset is restored, so that the selection has the last word on it.
+  const { items, height, place, beforeFold } = useVirtualRows(rows, ROW_HEIGHT, scrollRef)
 
-  const onSelect = useCallback(
-    (entry: Entry) => {
-      const tab = bestTabForMatch(cachedMatchLocations(entry, query, useRegex))
-      useAppStore.getState().inspect(entry.id, tab ?? undefined)
-    },
-    [query, useRegex],
-  )
+  const onSelect = (entry: Entry) => {
+    const tab = bestTabForMatch(cachedMatchLocations(entry, query, useRegex))
+    useAppStore.getState().inspect(entry.id, tab ?? undefined)
+  }
 
-  const onCheck = useCallback(
-    (entry: Entry, shiftKey: boolean) => {
-      const state = useAppStore.getState()
-      const range =
-        shiftKey && anchorId.current !== null ? idsBetween(entries, anchorId.current, entry.id) : []
-      if (range.length) state.setChecked(range, true)
-      else state.toggleChecked(entry.id)
-      anchorId.current = entry.id
-    },
-    [entries],
-  )
+  const onCheck = (entry: Entry, shiftKey: boolean) => {
+    const state = useAppStore.getState()
+    const range =
+      shiftKey && anchorId.current !== null
+        ? idsBetween(selectListedEntries(state), anchorId.current, entry.id)
+        : []
+    if (range.length) state.setChecked(range, true)
+    else state.toggleChecked(entry.id)
+    anchorId.current = entry.id
+  }
 
   const allChecked = entries.length > 0 && entries.every((e) => checked.has(e.id))
   const someChecked = !allChecked && entries.some((e) => checked.has(e.id))
@@ -115,21 +111,19 @@ export function RequestTable() {
     )
 
   const onContextMenu = (event: MouseEvent) => {
-    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-entry-id]')
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-entry-id],[data-page-id]')
     if (!row) return event.preventDefault()
-    setMenuEntryId(Number(row.dataset.entryId))
+    const { entryId, pageId } = row.dataset
+    setMenuTarget(pageId === undefined ? { entryId: Number(entryId) } : { pageId })
   }
-
-  const template = useMemo(() => gridTemplate(columns), [columns])
-  const duration = range.end - range.start
 
   return (
     <div
       ref={rootRef}
       role="grid"
-      aria-rowcount={entries.length + 1}
+      aria-rowcount={rows.length + 1}
       aria-label="Requests"
-      className="flex min-h-0 flex-1 flex-col"
+      className="@container flex min-h-0 flex-1 flex-col"
     >
       <TableHeader
         columns={columns}
@@ -160,16 +154,30 @@ export function RequestTable() {
           />
         )
       ) : (
-        <ContextMenu onOpenChange={(open) => !open && setMenuEntryId(null)}>
+        <ContextMenu onOpenChange={(open) => !open && setMenuTarget(null)}>
           <ContextMenuTrigger asChild>
             <div
               ref={scrollRef}
               onContextMenu={onContextMenu}
               className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
             >
-              <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-                {virtualizer.getVirtualItems().map((item) => {
-                  const entry = entries[item.index]!
+              <div className="relative w-full" style={{ height }}>
+                {items.map((item) => {
+                  const entry = rows[item.index]
+                  if (!entry) return null
+                  if (isHeading(entry)) {
+                    return (
+                      <PageRow
+                        key={item.key}
+                        heading={entry}
+                        index={item.index}
+                        checked={checked}
+                        onToggle={() => beforeFold(item)}
+                        {...place(item)}
+                      />
+                    )
+                  }
+                  const page = pages.get(entry.page)
                   return (
                     <RequestRow
                       key={item.key}
@@ -181,12 +189,12 @@ export function RequestTable() {
                       selected={entry.id === selectedId}
                       checked={checked.has(entry.id)}
                       pinned={pinned.has(entry.id)}
-                      duplicate={duplicates.has(`${entry.method} ${entry.url}`)}
+                      duplicate={duplicates.has(duplicateKey(entry))}
                       note={notes[entry.id]?.text}
                       preview={urlPreviews}
                       locations={cachedMatchLocations(entry, query, useRegex)}
-                      captureStart={range.start}
-                      captureDuration={duration}
+                      page={page}
+                      timeScale={(grouped && page?.range) || timeScale}
                       onSelect={onSelect}
                       onCheck={onCheck}
                     />
@@ -196,6 +204,7 @@ export function RequestTable() {
             </div>
           </ContextMenuTrigger>
           {menuEntry && <EntryContextMenuContent entry={menuEntry} />}
+          {menuPage && <PageContextMenuContent heading={menuPage} />}
         </ContextMenu>
       )}
     </div>

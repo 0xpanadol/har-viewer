@@ -7,6 +7,7 @@ const num = (value: string | null) =>
   value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null
 
 const FACET_PARAMS: Record<FacetKind, string> = {
+  pages: 'p',
   kinds: 'k',
   methods: 'm',
   statuses: 's',
@@ -15,15 +16,18 @@ const FACET_PARAMS: Record<FacetKind, string> = {
   urls: 'u',
 }
 
-/** One parameter with commas between the values, or one per value when commas can be part of it. */
+/** Values that can have commas in them, or be empty: the requests that belong to no page. */
+const isFreeText = (kind: FacetKind) => kind === 'urls' || kind === 'pages'
+
+/** One parameter with commas between the values, or one per value for free text. */
 function setList(p: URLSearchParams, kind: FacetKind, key: string, values: readonly string[] = []) {
-  if (kind === 'urls') for (const value of values) p.append(key, value)
+  if (isFreeText(kind)) for (const value of values) p.append(key, value)
   else if (values.length) p.set(key, values.join(','))
 }
 
 function getList(p: URLSearchParams, kind: FacetKind, key: string): string[] {
   const values = p.getAll(key)
-  return (kind === 'urls' ? values : values.flatMap((value) => value.split(','))).filter(Boolean)
+  return isFreeText(kind) ? values : values.flatMap((value) => value.split(',')).filter(Boolean)
 }
 
 /**

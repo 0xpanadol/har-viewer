@@ -1,3 +1,4 @@
+import { groupBy } from '@/lib/group-by'
 import { requestBodyText, responseBodyText } from './body'
 import { KIND_LABELS } from './kind'
 import { statusGroup } from './parse'
@@ -86,17 +87,6 @@ export const endpointKey = (e: Entry) => `${e.method} ${e.host}${e.path.split('?
 
 const SIGNIFICANT_TIME_MS = 50
 const SIGNIFICANT_SIZE_BYTES = 512
-
-function groupBy(entries: readonly Entry[], keyOf: (e: Entry) => string): Map<string, Entry[]> {
-  const groups = new Map<string, Entry[]>()
-  for (const e of entries) {
-    const key = keyOf(e)
-    const group = groups.get(key)
-    if (group) group.push(e)
-    else groups.set(key, [e])
-  }
-  return groups
-}
 
 /** From the same call to merely the same endpoint. Parallel calls finish in any order. */
 const IDENTITIES: ReadonlyArray<(e: Entry) => string> = [

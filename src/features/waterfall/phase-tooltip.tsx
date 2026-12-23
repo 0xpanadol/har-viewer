@@ -9,12 +9,13 @@ export function PhaseTooltip({
   entry,
   x,
   y,
-  captureStart,
+  from,
 }: {
   entry: Entry
   x: number
   y: number
-  captureStart: number
+  /** What the start of the request is counted from. */
+  from: number
 }) {
   const segments = phaseSegments(entry)
   const left = Math.min(x + 14, window.innerWidth - 300)
@@ -32,7 +33,7 @@ export function PhaseTooltip({
         <StatusCode status={entry.status} />
         <span className="tabular">{formatDuration(entry.time)}</span>
         <span className="tabular">{formatBytes(entry.size)}</span>
-        <span className="ml-auto tabular">+{formatDuration(entry.startTime - captureStart)}</span>
+        <span className="ml-auto tabular">+{formatDuration(entry.startTime - from)}</span>
       </div>
       <ul className="flex flex-col gap-1 border-t pt-2">
         {segments.map((s) => (

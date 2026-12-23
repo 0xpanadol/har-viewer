@@ -9,6 +9,7 @@ import {
   FileUp,
   FlaskConical,
   Funnel,
+  Layers,
   GitCompareArrows,
   Keyboard,
   Link,
@@ -47,6 +48,7 @@ import { EXPORT_FORMATS, exportEntries, exportTarget } from '@/services/export'
 import { useAppStore, type AppState } from '@/store'
 import {
   selectFacets,
+  selectPages,
   selectSelectedEntry,
   selectVisibleCheckedIds,
   selectVisibleEntries,
@@ -83,6 +85,7 @@ export function buildCommands(state: AppState): CommandGroup[] {
   const ticked = tickedPair(state)
   const checkedCount = state.checkedIds.length
   const deletable = selectVisibleCheckedIds(state).length
+  const pages = selectPages(state)
   const target = checkedCount ? `${checkedCount} selected` : `${selectVisibleEntries(state).length} visible`
 
   const groups: CommandGroup[] = [
@@ -193,10 +196,21 @@ export function buildCommands(state: AppState): CommandGroup[] {
       },
       ...selectFacets(state).kinds.map(({ value }) => ({
         id: `f-kind-${value}`,
-        label: `Show only ${facetText('kinds', value)}`,
+        label: `Show only ${facetText(state, 'kinds', value)}`,
         icon: Funnel,
         run: () => showOnly('kinds', value),
       })),
+      ...(pages.length > 1
+        ? pages.map((page) => ({
+            id: `f-page-${page.id}`,
+            label: page.number
+              ? `Show only page ${page.number}: ${page.title}`
+              : 'Show only what has no page',
+            icon: Funnel,
+            keywords: ['page', page.url],
+            run: () => showOnly('pages', page.id),
+          }))
+        : []),
       {
         id: 'f-regex',
         label: state.useRegex ? 'Turn off regex search' : 'Search with regular expressions',
@@ -334,6 +348,17 @@ export function buildCommands(state: AppState): CommandGroup[] {
         icon: Eye,
         run: () => store().setUrlPreviews(!state.urlPreviews),
       },
+      ...(pages.length > 1
+        ? [
+            {
+              id: 'p-pages',
+              label: state.groupByPage ? 'List all pages together' : 'Group requests by page',
+              icon: Layers,
+              shortcut: ['G'],
+              run: () => store().setGroupByPage(!state.groupByPage),
+            },
+          ]
+        : []),
     ],
   })
 

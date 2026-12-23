@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mergeLog } from './merge'
+import { toEntries } from './parse'
 import { entry, harEntry } from './test-utils'
 
 describe('mergeLog', () => {
@@ -17,6 +18,25 @@ describe('mergeLog', () => {
     const added = { entries: [undated, harEntry({ start: 10 }), harEntry({ start: 5 })] }
     const merged = mergeLog({ entries: [] }, [entry(0, { start: 7 })], added)
     expect(merged.entries.map((e) => e.id)).toEqual([3, 0, 2, 1])
+  })
+
+  it('keeps pages apart that have the same id in both captures', () => {
+    const pages = (...ids: string[]) => ids.map((id) => ({ id, title: `https://x.com/${id}` }))
+    const log = { entries: [], pages: pages('page_1', 'page_1-2') }
+    const added = {
+      pages: pages('page_1', 'page_2'),
+      entries: [
+        harEntry({ page: 'page_1', start: 1 }),
+        harEntry({ page: 'page_2', start: 2 }),
+        harEntry({ page: 'elsewhere', start: 3 }),
+      ],
+    }
+    const merged = mergeLog(log, [entry(0, { page: 'page_1' })], added)
+    expect(merged.log.pages?.map((p) => p.id)).toEqual(['page_1', 'page_1-2', 'page_1-3', 'page_2'])
+    expect(merged.entries.map((e) => e.page)).toEqual(['page_1', 'page_1-3', 'page_2', ''])
+    // The log is what gets saved, so its requests have to refer to the new id as well.
+    expect(toEntries(merged.log).map((e) => e.page)).toEqual(['page_1', 'page_1-3', 'page_2', ''])
+    expect(added.entries[0]!.pageref).toBe('page_1')
   })
 
   it('merges into a capture whose requests were all deleted', () => {

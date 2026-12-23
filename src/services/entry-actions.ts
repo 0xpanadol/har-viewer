@@ -8,7 +8,7 @@ import { copyText } from '@/lib/clipboard'
 import { downloadBlob } from '@/lib/download'
 import { pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
-import { selectVisibleCheckedIds, selectVisibleEntries } from '@/store/selectors'
+import { selectListedEntries, selectVisibleCheckedIds } from '@/store/selectors'
 import { hostHooks, isStreamConnected, streamDelete } from './stream'
 
 export const copyUrl = (entry: Entry) => copyText(entry.url, 'URL copied')
@@ -44,7 +44,7 @@ export function copyCookieHeader(entries: readonly Entry[]) {
 export const copyUrls = (entries: readonly Entry[]) =>
   copyText(entries.map((e) => e.url).join('\n'), `${pluralize(entries.length, 'URL')} copied`)
 
-/** Removes requests and moves the selection to the nearest surviving visible row. Undoable. */
+/** Removes requests and moves the selection to the nearest one that is still listed. Undoable. */
 export function deleteEntries(ids: readonly number[]): void {
   if (!ids.length) return
   const isLive = useAppStore.getState().source === 'live'
@@ -61,12 +61,12 @@ export function deleteEntries(ids: readonly number[]): void {
   }
   const state = useAppStore.getState()
   const doomed = new Set(ids)
-  const visible = selectVisibleEntries(state)
+  const listed = selectListedEntries(state)
   let nextSelected: number | null = null
   if (state.selectedId !== null && doomed.has(state.selectedId)) {
-    const at = visible.findIndex((e) => e.id === state.selectedId)
-    const after = visible.slice(at + 1).find((e) => !doomed.has(e.id))
-    const before = visible.slice(0, Math.max(0, at)).findLast((e) => !doomed.has(e.id))
+    const at = listed.findIndex((e) => e.id === state.selectedId)
+    const after = listed.slice(at + 1).find((e) => !doomed.has(e.id))
+    const before = listed.slice(0, Math.max(0, at)).findLast((e) => !doomed.has(e.id))
     nextSelected = (after ?? before)?.id ?? null
   }
   state.removeEntries(ids, nextSelected)

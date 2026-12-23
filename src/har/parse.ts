@@ -93,7 +93,8 @@ function normalizeTimings(e: HarEntry): Entry['timings'] {
   }
 }
 
-export function toEntry(source: HarEntry, id: number): Entry {
+/** `pages` are the ids of the pages in the log; a reference to any other leads nowhere. */
+export function toEntry(source: HarEntry, id: number, pages?: ReadonlySet<string | undefined>): Entry {
   const raw = repairEntry(source)
   const url = raw.request?.url ?? ''
   const { host, path } = splitUrl(url)
@@ -107,6 +108,7 @@ export function toEntry(source: HarEntry, id: number): Entry {
     status: raw.response?.status ?? 0,
     statusText: raw.response?.statusText ?? '',
     pending: raw.response?._pending === true,
+    page: pages?.has(raw.pageref) ? (raw.pageref ?? '') : '',
     kind: requestKind(raw),
     type: resourceType(raw),
     size: contentSize(raw),
@@ -122,7 +124,8 @@ export function toEntry(source: HarEntry, id: number): Entry {
 /** Builds entries; `ids` restores stable ids from a persisted session. */
 export function toEntries(log: HarLog, ids?: readonly number[]): Entry[] {
   const useIds = ids && ids.length === log.entries.length
-  return log.entries.map((raw, i) => toEntry(raw, useIds ? ids[i]! : i))
+  const pages = new Set(log.pages?.map((page) => page.id))
+  return log.entries.map((raw, i) => toEntry(raw, useIds ? ids[i]! : i, pages))
 }
 
 /** Earliest start and latest finish. Loops instead of Math.min(...) to stay safe on huge captures. */

@@ -1,0 +1,90 @@
+import { defaultRangeExtractor, useVirtualizer, type Range, type VirtualItem } from '@tanstack/react-virtual'
+import { useCallback, useEffect, useEffectEvent, useMemo, type CSSProperties, type RefObject } from 'react'
+import { isHeading, type ListRow } from '@/har/pages'
+import { useAppStore } from '@/store'
+import { selectPinnedSet, useCriteria } from '@/store/selectors'
+
+/** Where a row goes. */
+export interface Placement {
+  style: CSSProperties
+  className: string
+}
+
+interface VirtualRows {
+  /** The rows in and around the visible part. */
+  items: VirtualItem[]
+  /** Of all rows together, in pixels. */
+  height: number
+  /** Puts a row in its place. The heading of the page in view sticks to the top. */
+  place: (item: VirtualItem) => Placement
+  /** Has to run before the page of a heading is folded. */
+  beforeFold: (heading: VirtualItem) => void
+}
+
+/** Renders only the rows in view of a list of requests, and keeps the selected one among them. */
+export function useVirtualRows(
+  rows: readonly ListRow[],
+  rowHeight: number,
+  scrollRef: RefObject<HTMLElement | null>,
+): VirtualRows {
+  const selectedId = useAppStore((s) => s.selectedId)
+  const pinned = useAppStore(selectPinnedSet)
+  const sort = useAppStore((s) => s.sort)
+  const criteria = useCriteria()
+  const headings = useMemo(() => rows.flatMap((row, i) => (isHeading(row) ? i : [])), [rows])
+  const grouped = headings.length > 0
+
+  // TanStack Virtual is opaque to the React Compiler, which therefore skips this hook. Components
+  // only get what it returns, never the virtualizer, whose reference doesn't change when it does.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => rowHeight,
+    overscan: 12,
+    getItemKey: useCallback(
+      (index: number) => {
+        const row = rows[index]
+        return !row ? index : isHeading(row) ? `page ${row.page.id}` : row.id
+      },
+      [rows],
+    ),
+    // A row is only in view below the heading that sticks to the top.
+    scrollPaddingStart: grouped ? rowHeight : 0,
+    rangeExtractor: useCallback(
+      (range: Range) => {
+        const indexes = defaultRangeExtractor(range)
+        const stuck = headings.findLast((index) => index <= range.startIndex)
+        return stuck === undefined || indexes.includes(stuck) ? indexes : [stuck, ...indexes]
+      },
+      [headings],
+    ),
+  })
+  const stuck = headings.findLast((index) => index <= (virtualizer.range?.startIndex ?? 0))
+
+  // When the selection moves, or a filter, sort, pin or grouping rearranges the rows. Not whenever
+  // the rows change: a live capture adds some all the time while the user scrolls.
+  const revealSelection = useEffectEvent(() => {
+    if (selectedId === null) return
+    const index = rows.findIndex((row) => !isHeading(row) && row.id === selectedId)
+    if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' })
+  })
+  useEffect(() => revealSelection(), [selectedId, criteria, sort, pinned, grouped])
+
+  return {
+    items: virtualizer.getVirtualItems(),
+    height: virtualizer.getTotalSize(),
+    place: (item) =>
+      item.index === stuck
+        ? { style: { height: rowHeight }, className: 'sticky top-0 z-10' }
+        : {
+            style: { height: rowHeight, transform: `translateY(${item.start}px)` },
+            className: 'absolute inset-x-0 top-0',
+          },
+    // Folding a page from halfway down must not end up in the middle of another.
+    beforeFold: (heading) => {
+      const el = scrollRef.current
+      if (el && el.scrollTop > heading.start) el.scrollTop = heading.start
+    },
+  }
+}

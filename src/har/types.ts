@@ -124,6 +124,8 @@ export interface Entry {
   status: number
   statusText: string
   pending: boolean
+  /** The id of the page that requested it, or empty when the capture doesn't tell. */
+  page: string
   /** What the resource was requested as: a fetch, a document, a script… */
   kind: RequestKind
   /** What came back, as a short label for the content type: json, js, css, html, img, font… */

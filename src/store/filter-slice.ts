@@ -8,12 +8,13 @@ import {
   type SortState,
 } from '@/har/filter'
 import { pick } from '@/lib/pick'
+import { toggled } from '@/lib/toggled'
 import type { SliceCreator } from './types'
 
 export interface SavedView {
   id: string
   name: string
-  criteria: Omit<FilterCriteria, 'timeWindow'>
+  criteria: Omit<FilterCriteria, 'timeWindow' | 'pages'>
 }
 
 export interface FilterSlice extends FilterCriteria {
@@ -42,9 +43,6 @@ export interface FilterSlice extends FilterCriteria {
   applyView: (id: string) => void
   deleteView: (id: string) => void
 }
-
-const toggled = (values: readonly string[], value: string) =>
-  values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
 
 function withHidden(hidden: FilterCriteria['hidden'], kind: FacetKind, values: string[]) {
   const { [kind]: _previous, ...rest } = hidden
@@ -93,8 +91,10 @@ export const createFilterSlice: SliceCreator<FilterSlice> = (set, get) => ({
   },
 
   saveView: (name) => {
-    const { timeWindow: _onlyFitsThisCapture, ...criteria } = pick(get(), CRITERIA_KEYS)
-    const view: SavedView = { id: crypto.randomUUID(), name, criteria }
+    // A time window and pages only fit this capture.
+    const { timeWindow: _window, pages: _pages, ...criteria } = pick(get(), CRITERIA_KEYS)
+    const hidden = withHidden(criteria.hidden, 'pages', [])
+    const view: SavedView = { id: crypto.randomUUID(), name, criteria: { ...criteria, hidden } }
     set({ savedViews: [...get().savedViews, view] })
   },
 

@@ -48,4 +48,14 @@ describe('facets', () => {
     store().applyView('old')
     expect(store()).toMatchObject({ query: 'x', methods: ['GET'], kinds: [], urls: [], hidden: {} })
   })
+
+  it('leaves pages out of a view, which mean nothing in another capture', () => {
+    store().setFacet('pages', ['page_1'])
+    store().toggleHidden('pages', 'page_2')
+    store().toggleHidden('kinds', 'img')
+    store().saveView('No pictures')
+    expect(store().savedViews[0]!.criteria).not.toHaveProperty('pages')
+    store().applyView(store().savedViews[0]!.id)
+    expect(store()).toMatchObject({ pages: [], hidden: { kinds: ['img'] } })
+  })
 })

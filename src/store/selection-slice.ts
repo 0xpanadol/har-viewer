@@ -1,5 +1,6 @@
 import type { InspectorTab } from '@/har/search'
-import type { SliceCreator } from './types'
+import { toggled } from '@/lib/toggled'
+import type { AppState, SliceCreator } from './types'
 
 export interface Note {
   text: string
@@ -34,20 +35,30 @@ export function idsBetween(rows: readonly { id: number }[], a: number, b: number
   return rows.slice(Math.min(from, to), Math.max(from, to) + 1).map((row) => row.id)
 }
 
+/** Unfolds the page of a request that gets selected, which would be out of sight otherwise. */
+function unfolded({ entries, collapsedPages }: AppState, id: number): Pick<AppState, 'collapsedPages'> {
+  const page = collapsedPages.length ? entries.find((e) => e.id === id)?.page : undefined
+  if (page === undefined || !collapsedPages.includes(page)) return { collapsedPages }
+  return { collapsedPages: collapsedPages.filter((other) => other !== page) }
+}
+
 export const createSelectionSlice: SliceCreator<SelectionSlice> = (set, get) => ({
   selectedId: null,
   checkedIds: [],
   pinnedIds: [],
   notes: {},
 
-  select: (id) => set({ selectedId: id }),
-  inspect: (id, tab) => set({ selectedId: id, inspectorOpen: true, ...(tab ? { inspectorTab: tab } : {}) }),
+  select: (id) => set({ selectedId: id, ...unfolded(get(), id) }),
+  inspect: (id, tab) =>
+    set({
+      selectedId: id,
+      inspectorOpen: true,
+      ...(tab ? { inspectorTab: tab } : {}),
+      ...unfolded(get(), id),
+    }),
   clearSelection: () => set({ selectedId: null, inspectorOpen: false }),
 
-  toggleChecked: (id) => {
-    const ids = get().checkedIds
-    set({ checkedIds: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] })
-  },
+  toggleChecked: (id) => set({ checkedIds: toggled(get().checkedIds, id) }),
 
   setChecked: (ids, checked) => {
     const next = new Set(get().checkedIds)
@@ -60,10 +71,7 @@ export const createSelectionSlice: SliceCreator<SelectionSlice> = (set, get) => 
 
   clearChecked: () => set({ checkedIds: [] }),
 
-  togglePinned: (id) => {
-    const ids = get().pinnedIds
-    set({ pinnedIds: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] })
-  },
+  togglePinned: (id) => set({ pinnedIds: toggled(get().pinnedIds, id) }),
 
   setNote: (id, text) => set({ notes: { ...get().notes, [id]: { text, updatedAt: Date.now() } } }),
 

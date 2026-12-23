@@ -16,8 +16,8 @@ import {
   ShieldCheck,
   SquareCheck,
   Trash,
-  type LucideIcon,
 } from 'lucide-react'
+import type { MenuNode } from '@/components/ui/menu-nodes'
 import { SNIPPET_FORMATS } from '@/har/export/snippets'
 import type { Entry } from '@/har/types'
 import {
@@ -33,29 +33,13 @@ import { useAppStore, type AppState } from '@/store'
 import { diffPartner, openDiff } from '../diff/diff-partner'
 import { facetsOf, hide, showOnly } from '../filters/filter-actions'
 
-export type MenuNode =
-  | {
-      kind: 'item'
-      id: string
-      label: string
-      /** What exactly the item applies to, shown beside the label. */
-      detail?: string
-      icon?: LucideIcon
-      shortcut?: string
-      danger?: boolean
-      disabled?: boolean
-      onSelect: () => void
-    }
-  | { kind: 'submenu'; id: string; label: string; icon?: LucideIcon; items: MenuNode[] }
-  | { kind: 'separator'; id: string }
-
 /** Everything you can do to one request — rendered as both a context menu and a dropdown. */
 export function buildEntryMenu(entry: Entry, state: AppState): MenuNode[] {
   const pinned = state.pinnedIds.includes(entry.id)
   const checked = state.checkedIds.includes(entry.id)
   const hasNote = Boolean(state.notes[entry.id])
   const partner = diffPartner(state, entry)
-  const facets = facetsOf(entry)
+  const facets = facetsOf(state, entry)
   const store = useAppStore.getState
 
   return [

@@ -1,3 +1,4 @@
+import type { Page } from '../pages'
 import type { Entry, HarCookie, HarEntry } from '../types'
 
 const csvCell = (value: string | number) => {
@@ -5,7 +6,9 @@ const csvCell = (value: string | number) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-export function toCsv(entries: readonly Entry[]): string {
+/** Says which page each request belongs to when there are several to tell apart. */
+export function toCsv(entries: readonly Entry[], pages: readonly Page[] = []): string {
+  const titles = pages.length > 1 ? new Map(pages.map((page) => [page.id, page.title])) : null
   const header = [
     '#',
     'Method',
@@ -17,6 +20,7 @@ export function toCsv(entries: readonly Entry[]): string {
     'Transferred (bytes)',
     'Time (ms)',
     'Started',
+    ...(titles ? ['Page'] : []),
   ]
   const rows = entries.map((e) => [
     e.id + 1,
@@ -29,6 +33,7 @@ export function toCsv(entries: readonly Entry[]): string {
     Math.max(0, e.transferSize),
     Math.round(e.time),
     e.raw.startedDateTime ?? '',
+    ...(titles ? [titles.get(e.page) ?? ''] : []),
   ])
   return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\n')
 }

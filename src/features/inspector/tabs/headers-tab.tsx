@@ -4,6 +4,8 @@ import { Section } from '@/components/section'
 import { KIND_LABELS } from '@/har/kind'
 import type { Entry, HarNameValue } from '@/har/types'
 import { formatTimestamp } from '@/lib/format'
+import { useAppStore } from '@/store'
+import { selectPageMap } from '@/store/selectors'
 
 const asText = (headers: HarNameValue[]) => headers.map((h) => `${h.name}: ${h.value}`).join('\n')
 
@@ -12,6 +14,7 @@ export function HeadersTab({ entry }: { entry: Entry }) {
   const requestHeaders = request?.headers ?? []
   const responseHeaders = response?.headers ?? []
   const queryString = request?.queryString ?? []
+  const pages = useAppStore(selectPageMap)
 
   const general: KeyValue[] = [
     { name: 'Request URL', value: entry.url },
@@ -22,6 +25,7 @@ export function HeadersTab({ entry }: { entry: Entry }) {
     ...(entry.httpVersion ? [{ name: 'Protocol', value: entry.httpVersion }] : []),
     ...(connection ? [{ name: 'Connection ID', value: connection }] : []),
     ...(response?.redirectURL ? [{ name: 'Redirects to', value: response.redirectURL }] : []),
+    ...(pages.size > 1 ? [{ name: 'Page', value: pages.get(entry.page)?.title ?? '' }] : []),
     { name: 'Started', value: formatTimestamp(startedDateTime) },
   ]
 

@@ -4,6 +4,7 @@ import type { Entry, StatusGroup } from './types'
 
 /** The value each request has for a facet, which is what picking or hiding one compares. */
 export const FACET_VALUES = {
+  pages: (e: Entry): string => e.page,
   kinds: (e: Entry): string => e.kind,
   statuses: (e: Entry): string => entryStatusGroup(e),
   methods: (e: Entry): string => e.method,
@@ -17,6 +18,7 @@ export type FacetKind = keyof typeof FACET_VALUES
 export const FACET_KINDS = Object.keys(FACET_VALUES) as FacetKind[]
 
 export const FACET_LABELS: Record<FacetKind, string> = {
+  pages: 'Page',
   kinds: 'Kind',
   statuses: 'Status',
   methods: 'Method',
@@ -88,8 +90,11 @@ export function countValues(
   return values.map((value) => ({ value, count: counts.get(value) ?? 0 }))
 }
 
-/** The values to choose from. URLs are picked from a request instead: there can be thousands. */
-export type FacetCounts = Record<Exclude<FacetKind, 'urls'>, FacetOption[]>
+/**
+ * The values to choose from. URLs are picked from a request instead: there can be thousands. Pages
+ * have more to them than a value and a count (see ./pages).
+ */
+export type FacetCounts = Record<Exclude<FacetKind, 'urls' | 'pages'>, FacetOption[]>
 
 export function computeFacets(entries: readonly Entry[]): FacetCounts {
   return {

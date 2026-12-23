@@ -34,6 +34,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     items: [
       { keys: ['/'], label: 'Focus request filter' },
       { keys: ['F'], label: 'Toggle filter sidebar' },
+      { keys: ['G'], label: 'Group by page' },
       { keys: [MOD, 'F'], label: 'Find inside the inspected request' },
       { keys: ['↵'], label: 'Next match (in find)' },
     ],

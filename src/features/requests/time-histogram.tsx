@@ -1,13 +1,14 @@
 import { X } from 'lucide-react'
 import { useRef, useState, type PointerEvent } from 'react'
 import { Legend } from '@/components/charts'
+import { PageStarts } from '@/components/page-starts'
 import { STATUS_SERIES } from '@/components/status-colors'
 import { histogram, type HistogramBucket } from '@/har/metrics'
 import { useElementWidth } from '@/hooks/use-element-size'
 import { cn } from '@/lib/cn'
 import { formatDuration, pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
-import { useFilteredEntries } from '@/store/selectors'
+import { selectPages, useFilteredEntries } from '@/store/selectors'
 
 const SERIES = STATUS_SERIES
 
@@ -37,6 +38,8 @@ function BucketTooltip({ bucket, left }: { bucket: HistogramBucket; left: number
 export function TimeHistogram() {
   const entries = useFilteredEntries()
   const range = useAppStore((s) => s.range)
+  const pages = useAppStore(selectPages)
+  const hasPages = pages.length > 1
   const timeWindow = useAppStore((s) => s.timeWindow)
   const setTimeWindow = useAppStore((s) => s.setTimeWindow)
   const plotRef = useRef<HTMLDivElement>(null)
@@ -103,13 +106,17 @@ export function TimeHistogram() {
         ref={plotRef}
         role="img"
         aria-label={`Histogram of ${pluralize(entries.length, 'request')} over ${formatDuration(duration)}. Drag to filter by start time.`}
-        className="relative mt-1.5 h-11 cursor-crosshair touch-none select-none"
+        className={cn(
+          'relative mt-1.5 cursor-crosshair touch-none select-none',
+          hasPages ? 'h-14 pt-3' : 'h-11',
+        )}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerLeave={() => setHover(null)}
       >
-        <div className="absolute inset-0 flex items-end gap-[2px] border-b border-chart-grid">
+        {hasPages && <PageStarts pages={pages} range={range} width={width} />}
+        <div className="flex h-full items-end gap-[2px] border-b border-chart-grid">
           {buckets.map((bucket, i) => {
             const outside = windowFrac && ((i + 1) / count <= windowFrac[0] || i / count >= windowFrac[1])
             return (

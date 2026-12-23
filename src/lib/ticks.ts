@@ -8,3 +8,6 @@ export function niceTicks(max: number, target = 6): number[] {
   for (let t = 0; t <= max + step * 0.001; t += step) ticks.push(t)
   return ticks
 }
+
+/** How many ticks have room for their labels on an axis of this many pixels. */
+export const tickCountFor = (width: number) => (width ? Math.min(8, Math.max(2, Math.floor(width / 90))) : 8)

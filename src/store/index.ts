@@ -19,6 +19,7 @@ const PREFERENCE_KEYS = [
   'sidebarOpen',
   'columns',
   'urlPreviews',
+  'groupByPage',
   'diffLayout',
   'savedViews',
 ] as const

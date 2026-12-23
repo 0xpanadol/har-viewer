@@ -6,7 +6,7 @@ import type { StatusGroup } from '@/har/types'
 import { cn } from '@/lib/cn'
 import { formatBytes, shortenStart } from '@/lib/format'
 import { useAppStore } from '@/store'
-import { selectFacets, selectUrlOptions, useCriteria } from '@/store/selectors'
+import { selectFacets, selectPages, selectUrlOptions, useCriteria } from '@/store/selectors'
 import { FacetList, FacetSection } from './facet-section'
 import { RangeFacet } from './range-facet'
 import { SavedViews } from './saved-views'
@@ -33,6 +33,7 @@ export function FilterSidebar({ className }: { className?: string }) {
   const facets = useAppStore(selectFacets)
   const criteria = useCriteria()
   const urls = useAppStore(selectUrlOptions)
+  const pages = useAppStore(selectPages)
   const toggleFacet = useAppStore((s) => s.toggleFacet)
   const toggleHidden = useAppStore((s) => s.toggleHidden)
   const setFacet = useAppStore((s) => s.setFacet)
@@ -64,6 +65,25 @@ export function FilterSidebar({ className }: { className?: string }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
+        {pages.length > 1 && (
+          <FacetSection {...sectionProps('pages')}>
+            <FacetList
+              options={pages.map((page) => ({ value: page.id, count: page.requests, page }))}
+              {...listProps('pages')}
+              limit={8}
+              nameOf={({ page }) => page.title}
+              renderLabel={({ page }) => (
+                <span title={page.url || page.title}>
+                  {page.number > 0 && (
+                    <span className="mr-1.5 font-mono text-subtle-foreground tabular">{page.number}</span>
+                  )}
+                  {page.title}
+                </span>
+              )}
+            />
+          </FacetSection>
+        )}
+
         <FacetSection {...sectionProps('statuses')}>
           <FacetList
             options={facets.statuses}

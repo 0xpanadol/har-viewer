@@ -1,17 +1,22 @@
 import { useState } from 'react'
 import { Card, Meter } from '@/components/charts'
 import { SegmentedControl, SegmentedItem } from '@/components/ui/tabs'
-import { STATUS_LABELS } from '@/har/facets'
+import { STATUS_LABELS, type FacetKind } from '@/har/facets'
 import { groupEntries, type GroupKey } from '@/har/metrics'
 import type { Entry, StatusGroup } from '@/har/types'
 import { formatBytes, formatDuration, formatNumber, formatPercent } from '@/lib/format'
 import { useAppStore } from '@/store'
-import type { FacetKind } from '@/har/facets'
 
 const FACET: Record<GroupKey, FacetKind> = { domain: 'domains', type: 'types', status: 'statuses' }
 
+interface BreakdownCardProps {
+  entries: readonly Entry[]
+  /** The page they belong to, when they are not all there is. */
+  pageId?: string
+}
+
 /** Pivot table (the former "grouping" panel). Clicking a row filters the request list to it. */
-export function BreakdownCard({ entries }: { entries: readonly Entry[] }) {
+export function BreakdownCard({ entries, pageId }: BreakdownCardProps) {
   const [by, setBy] = useState<GroupKey>('domain')
   const rows = groupEntries(entries, by)
   const total = entries.length || 1
@@ -19,6 +24,7 @@ export function BreakdownCard({ entries }: { entries: readonly Entry[] }) {
   const drillDown = (key: string) => {
     const store = useAppStore.getState()
     store.resetFilters()
+    if (pageId !== undefined) store.setFacet('pages', [pageId])
     store.setFacet(FACET[by], [key === '(none)' ? '' : key])
     store.setView('requests')
   }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { pagesOf } from '../pages'
 import { entry, harEntry } from '../test-utils'
-import { sanitizeEntries } from './har'
+import type { HarEntry } from '../types'
+import { buildHarDocument, sanitizeEntries } from './har'
 import { shellQuote, toAxios, toCurl, toPython, toPythonLiteral } from './snippets'
 import { toCookieHeader, toCsv, toNetscapeCookies } from './tabular'
 
@@ -74,10 +76,34 @@ describe('sanitizeEntries', () => {
   })
 })
 
+describe('buildHarDocument', () => {
+  const pages = [{ id: 'a' }, { id: 'b' }]
+  const exported = (...entries: HarEntry[]) => buildHarDocument(entries, { entries, pages }).log.pages
+
+  it('includes only the pages of the exported requests', () => {
+    expect(exported(harEntry({ page: 'b' }))).toEqual([{ id: 'b' }])
+    expect(exported(harEntry({ page: 'b' }), harEntry())).toEqual([{ id: 'b' }])
+  })
+
+  it('includes all pages when the requests do not say which they belong to', () => {
+    expect(exported(harEntry())).toEqual(pages)
+    expect(exported(harEntry({ page: 'elsewhere' }))).toEqual(pages)
+    expect(buildHarDocument([], null).log.pages).toEqual([])
+  })
+})
+
 describe('tabular exports', () => {
   it('escapes CSV cells', () => {
     const csv = toCsv([entry(0, { url: 'https://x.com/a,"b"' })])
     expect(csv.split('\n')[1]).toContain('"https://x.com/a,""b"""')
+  })
+
+  it('says which page a request belongs to when there are several', () => {
+    const entries = [entry(0, { page: 'a' }), entry(1, { page: 'b' }), entry(2)]
+    const pages = pagesOf([{ id: 'a', title: 'Home' }, { id: 'b' }], entries)
+    const lastCells = (csv: string) => csv.split('\n').map((line) => line.split(',').at(-1))
+    expect(lastCells(toCsv(entries, pages))).toEqual(['Page', 'Home', 'Page 2', 'No page'])
+    expect(lastCells(toCsv(entries, pages.slice(0, 1)))[0]).toBe('Started')
   })
 
   it('de-duplicates cookies by domain and name', () => {

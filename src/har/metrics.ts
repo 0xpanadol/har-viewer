@@ -1,7 +1,7 @@
 import { findHeader } from './headers'
 import { captureRange, entryStatusGroup, statusGroup } from './parse'
 import { PHASES, phaseSegments, type PhaseKey } from './timings'
-import type { Entry, HarLog, StatusGroup } from './types'
+import type { Entry, StatusGroup } from './types'
 
 const bytes = (n: number) => Math.max(0, n)
 
@@ -11,16 +11,12 @@ export interface CaptureSummary {
   /** -1 when the capture doesn't say how much was transferred. */
   transferredBytes: number
   finish: number
-  domContentLoaded: number | null
-  load: number | null
   domains: number
   errors: number
 }
 
-export function summarize(entries: readonly Entry[], log: HarLog | null): CaptureSummary {
+export function summarize(entries: readonly Entry[]): CaptureSummary {
   const range = captureRange(entries)
-  const page = log?.pages?.[0]?.pageTimings
-  const positive = (v: number | undefined) => (v !== undefined && v > 0 ? v : null)
   let contentBytes = 0
   let transferredBytes = entries.length ? -1 : 0
   let errors = 0
@@ -36,8 +32,6 @@ export function summarize(entries: readonly Entry[], log: HarLog | null): Captur
     contentBytes,
     transferredBytes,
     finish: range.end - range.start,
-    domContentLoaded: positive(page?.onContentLoad),
-    load: positive(page?.onLoad),
     domains: domains.size,
     errors,
   }
