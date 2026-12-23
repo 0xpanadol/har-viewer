@@ -1,0 +1,4 @@
+# Store and check out text files with LF on every platform, matching Prettier's default.
+* text=auto eol=lf
+
+*.png binary
