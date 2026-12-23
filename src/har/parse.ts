@@ -1,3 +1,4 @@
+import { repairEntry, repairLog } from './repair'
 import type { CaptureRange, Entry, HarEntry, HarLog, HarNameValue, StatusGroup } from './types'
 
 export class HarParseError extends Error {
@@ -11,7 +12,7 @@ export function normalizeLog(data: unknown): HarLog {
   if (!candidate || typeof candidate !== 'object' || !Array.isArray((candidate as HarLog).entries)) {
     throw new HarParseError('No "log.entries" array found — this does not look like a HAR file.')
   }
-  return candidate as HarLog
+  return repairLog(candidate as HarLog)
 }
 
 export function findHeader(headers: HarNameValue[] | undefined, name: string): string | undefined {
@@ -95,7 +96,8 @@ function normalizeTimings(e: HarEntry): Entry['timings'] {
   }
 }
 
-export function toEntry(raw: HarEntry, id: number): Entry {
+export function toEntry(source: HarEntry, id: number): Entry {
+  const raw = repairEntry(source)
   const url = raw.request?.url ?? ''
   const { host, path } = splitUrl(url)
   return {

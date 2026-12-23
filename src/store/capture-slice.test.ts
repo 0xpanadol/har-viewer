@@ -156,6 +156,17 @@ describe('capture-slice live entry upserts', () => {
     store.closeCapture()
   })
 
+  it('keeps the rest of a batch when one entry is malformed', () => {
+    const store = createTestStore()
+    store.getState().openLive({ label: 'Live Test' })
+    const broken = null as unknown as HarEntry
+    store.getState().upsertLiveEntries([
+      { id: 1, entry: broken },
+      { id: 2, entry: harEntry() },
+    ])
+    expect(store.getState().entries.map((e) => e.status)).toEqual([0, 200])
+  })
+
   it('preserves _webSocketMessages when the same id appears twice in one batch', () => {
     const useTestStore = createTestStore()
     const store = useTestStore.getState()

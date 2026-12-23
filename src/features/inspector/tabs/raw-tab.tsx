@@ -7,7 +7,7 @@ import { formatBytes } from '@/lib/format'
 
 const PREVIEW_BODY_CHARS = 2000
 
-/** The entry exactly as it appears in the HAR, with long bodies shortened for display. */
+/** The entry as it appears in the HAR, with long bodies shortened for display. */
 export function RawTab({ entry }: { entry: Entry }) {
   const display = structuredClone(entry.raw)
   const text = display.response?.content?.text
