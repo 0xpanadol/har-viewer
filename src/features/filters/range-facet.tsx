@@ -18,7 +18,6 @@ export function RangeFacet({ min, max, onChange, parse, format, presets, placeho
     <div className="flex flex-col gap-2 px-1.5 pb-1">
       <div className="flex items-center gap-1.5">
         <BoundInput
-          key={`min-${min}`}
           value={min}
           format={format}
           parse={parse}
@@ -27,7 +26,6 @@ export function RangeFacet({ min, max, onChange, parse, format, presets, placeho
         />
         <span className="text-subtle-foreground">–</span>
         <BoundInput
-          key={`max-${max}`}
           value={max}
           format={format}
           parse={parse}
@@ -68,18 +66,29 @@ interface BoundInputProps {
 }
 
 function BoundInput({ value, format, parse, placeholder, onCommit }: BoundInputProps) {
-  const [draft, setDraft] = useState(value === null ? '' : format(value))
-  const parsed = draft.trim() === '' ? null : parse(draft)
-  const invalid = draft.trim() !== '' && parsed === null
+  const [shown, setShown] = useState(value)
+  /** What is being typed, or null while the field says what applies. */
+  const [draft, setDraft] = useState<string | null>(null)
+  if (value !== shown) {
+    setShown(value)
+    setDraft(null)
+  }
+
+  const parsed = draft?.trim() ? parse(draft) : null
+  const invalid = Boolean(draft?.trim()) && parsed === null
+  // Only what was typed counts: "1.5kb" can stand for 1500 bytes, which it wouldn't be read as.
   const commit = () => {
-    if (!invalid && parsed !== value) onCommit(parsed)
+    if (draft === null || invalid) return
+    setDraft(null)
+    if (parsed !== value) onCommit(parsed)
   }
   return (
     <Input
-      value={draft}
+      value={draft ?? (value === null ? '' : format(value))}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => e.key === 'Enter' && commit()}
+      aria-label={placeholder}
       placeholder={placeholder}
       aria-invalid={invalid}
       className="h-7 px-2 font-mono text-xs"
