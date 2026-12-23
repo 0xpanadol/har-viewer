@@ -18,6 +18,8 @@ const text: Rule = (value) =>
       ? String(value)
       : undefined
 
+const flag: Rule = (value) => (typeof value === 'boolean' ? value : undefined)
+
 /** Some tools store a JSON body as the parsed value. */
 const bodyText: Rule = (value) =>
   typeof value === 'object' && value !== null ? JSON.stringify(value) : text(value)
@@ -82,6 +84,8 @@ const entry = object({
   serverIPAddress: text,
   connection: text,
   pageref: text,
+  comment: text,
+  _pinned: flag,
   _resourceType: text,
   _priority: text,
   _initialPriority: text,

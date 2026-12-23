@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { annotationsText, MARKS, sameAnnotations } from '@/har/annotations'
 import { sameFiles, type SourceFile } from '@/har/capture-info'
 import { toEntries, withEntries } from '@/har/parse'
 import type { HarLog } from '@/har/types'
@@ -7,7 +8,7 @@ import { formatBytes, pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
 import type { SavedCapture } from '@/store/library-slice'
 import { selectAnnotations, selectIsDirty } from '@/store/selectors'
-import { annotationsText, deleteCaptures, refreshCaptures, removeCaptures } from './library'
+import { deleteCaptures, refreshCaptures, removeCaptures } from './library'
 import { parseHarFile } from './parser'
 import * as session from './session'
 import { disconnectStream } from './stream'
@@ -115,6 +116,7 @@ function leaveCapture(): void {
   saveDeletions()
   disconnectStream()
   session.leaveSession()
+  dismissAnnotationsToast()
 }
 
 const describeFile = ({ name, size, lastModified }: File): SourceFile => ({ name, size, lastModified })
@@ -128,16 +130,37 @@ async function open(log: HarLog, file: SourceFile): Promise<void> {
   await persistSession()
 }
 
+let annotationsToast: string | number | undefined
+
+/** Notes and pins that came with a file could be anywhere in it. */
+function pointOutAnnotations(): void {
+  const included = annotationsText(selectAnnotations(store()))
+  if (!included) return
+  annotationsToast = toast(`${store().fileName} came with ${included}`, {
+    action: { label: 'Show', onClick: () => store().setMarks([...MARKS]) },
+    duration: 8000,
+  })
+}
+
+/** It is about the capture that was opened with it. */
+function dismissAnnotationsToast(): void {
+  if (annotationsToast !== undefined) toast.dismiss(annotationsToast)
+  annotationsToast = undefined
+}
+
 /**
- * Opening a file again takes the place of what was kept of it before. When that has notes or pins,
- * both stay, and the user is told about it.
+ * Opening a file again takes the place of what was kept of it before. When that has notes or pins which
+ * the file doesn't have, both stay, and the user is told about it.
  */
 async function replaceEarlier(): Promise<void> {
-  const { files, fileName } = store()
+  const { files, fileName, notes, pinnedIds } = store()
   const captures = await session.savedCaptures().catch(() => [])
   const earlier = captures.filter((c) => !c.isOpen && !c.isOpenElsewhere && sameFiles(c.files, files))
-  await removeCaptures(earlier.filter((c) => c.notes + c.pins === 0).map((c) => c.id))
-  const annotated = earlier.find((c) => c.notes + c.pins > 0)
+  const hasOwn = (c: SavedCapture) =>
+    c.notes + c.pins > 0 && !sameAnnotations(session.savedAnnotations(c.id), { notes, pinnedIds })
+  // Looked up first, because removing the others takes away what this compares.
+  const annotated = earlier.find(hasOwn)
+  await removeCaptures(earlier.filter((c) => !hasOwn(c)).map((c) => c.id))
   if (!annotated) return
   toast(`You opened ${fileName} before`, {
     description: `That one has your ${annotationsText(annotated)}.`,
@@ -150,6 +173,7 @@ async function replaceEarlier(): Promise<void> {
 async function openFile(file: File): Promise<boolean> {
   try {
     await open(await parseWithProgress(file), describeFile(file))
+    pointOutAnnotations()
     return true
   } catch (error) {
     store().setLoading(null)
@@ -192,13 +216,18 @@ export async function mergeFile(file: File): Promise<void> {
     // The capture may have been closed while the file was being read.
     if (!store().log) return await open(added, describeFile(file))
     disconnectStream()
+    const before = selectAnnotations(store())
     store().mergeCapture({
       log: added,
       fileName: `${baseName(store().fileName)} + ${file.name}`,
       files: [describeFile(file)],
     })
     await persistSession()
-    toast.success(`Merged ${pluralize(added.entries.length, 'request')} from ${file.name}`)
+    const after = selectAnnotations(store())
+    const included = annotationsText({ notes: after.notes - before.notes, pins: after.pins - before.pins })
+    toast.success(`Merged ${pluralize(added.entries.length, 'request')} from ${file.name}`, {
+      description: included ? `With ${included}.` : undefined,
+    })
   } catch (error) {
     store().setLoading(null)
     toast.error(`Couldn’t merge ${file.name}`, { description: messageOf(error) })
@@ -244,6 +273,7 @@ export function openSaved({ id, fileName }: Saved): void {
     if (saved) {
       const firstCapture = store().log === null
       disconnectStream()
+      dismissAnnotationsToast()
       store().openCapture(saved)
       if (firstCapture) applyCriteriaFromHash()
     } else {

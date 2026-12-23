@@ -1,3 +1,4 @@
+import { MARKS } from '@/har/annotations'
 import { FACET_KINDS, type FacetKind } from '@/har/facets'
 import { EMPTY_CRITERIA, type FilterCriteria, type SearchScope } from '@/har/filter'
 import { useAppStore } from '@/store'
@@ -44,6 +45,7 @@ export function encodeCriteria(c: FilterCriteria): string {
     setList(p, kind, FACET_PARAMS[kind], c[kind])
     setList(p, kind, `-${FACET_PARAMS[kind]}`, c.hidden[kind])
   }
+  if (c.marks.length) p.set('mark', c.marks.join(','))
   if (c.minTime !== null) p.set('tmin', String(c.minTime))
   if (c.maxTime !== null) p.set('tmax', String(c.maxTime))
   if (c.minSize !== null) p.set('smin', String(c.minSize))
@@ -91,6 +93,7 @@ export function decodeCriteria(hash: string): Partial<FilterCriteria> | null {
     scope: scope && SCOPES.includes(scope) ? scope : 'url',
     ...picked,
     hidden,
+    marks: MARKS.filter((mark) => p.get('mark')?.split(',').includes(mark)),
     minTime: num(p.get('tmin')),
     maxTime: num(p.get('tmax')),
     minSize: num(p.get('smin')),

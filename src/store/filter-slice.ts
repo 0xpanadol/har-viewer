@@ -1,3 +1,4 @@
+import type { Mark } from '@/har/annotations'
 import type { FacetKind } from '@/har/facets'
 import {
   CRITERIA_KEYS,
@@ -33,6 +34,7 @@ export interface FilterSlice extends FilterCriteria {
   setFacet: (kind: FacetKind, values: string[]) => void
   setPicked: (kind: FacetKind, values: string[]) => void
   setHidden: (kind: FacetKind, values: string[]) => void
+  setMarks: (marks: Mark[]) => void
   setTimeRange: (min: number | null, max: number | null) => void
   setSizeRange: (min: number | null, max: number | null) => void
   setTimeWindow: (window: [number, number] | null) => void
@@ -76,6 +78,7 @@ export const createFilterSlice: SliceCreator<FilterSlice> = (set, get) => ({
   setPicked: (kind, values) => set({ [kind]: values }),
   setHidden: (kind, values) => set({ hidden: withHidden(get().hidden, kind, values) }),
 
+  setMarks: (marks) => set({ marks }),
   setTimeRange: (minTime, maxTime) => set({ minTime, maxTime }),
   setSizeRange: (minSize, maxSize) => set({ minSize, maxSize }),
   setTimeWindow: (timeWindow) => set({ timeWindow }),

@@ -13,6 +13,7 @@ import { exportEntries, exportTarget } from '@/services/export'
 import { useAppStore } from '@/store'
 import { selectVisibleCheckedIds } from '@/store/selectors'
 import { openDiff, tickedPair } from '../diff/diff-partner'
+import { ExportAnnotationsItem } from './export-annotations-item'
 
 /** Floating bulk-action bar (Linear/Gmail pattern) shown while rows are ticked. */
 export function SelectionBar() {
@@ -67,6 +68,7 @@ export function SelectionBar() {
             <DropdownMenuItem onSelect={() => copyUrls(exportTarget().entries)}>
               <Link /> Copy URLs
             </DropdownMenuItem>
+            <ExportAnnotationsItem />
           </DropdownMenuContent>
         </DropdownMenu>
         {checkedIds.length === 2 && (

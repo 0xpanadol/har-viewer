@@ -1,12 +1,12 @@
-import { toast } from 'sonner'
+import { toast, type Action } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { harEntry } from '@/har/test-utils'
 import type { HarLog } from '@/har/types'
 import { useAppStore } from '@/store'
-import { selectIsDirty } from '@/store/selectors'
+import { selectIsDirty, selectVisibleEntries } from '@/store/selectors'
 import { closeCapture, mergeFile, openFiles, persistSession } from './capture'
 import { parseHarFile } from './parser'
-import { writeSession } from './session'
+import { removeDeleted, savedAnnotations, savedCaptures, writeSession } from './session'
 import { settle } from './test-utils'
 
 vi.hoisted(() => {
@@ -28,10 +28,14 @@ vi.hoisted(() => {
 vi.mock(import('./session'), async (original) => ({
   ...(await original()),
   writeSession: vi.fn(),
-  savedCaptures: async () => [],
+  savedCaptures: vi.fn(async () => []),
+  savedAnnotations: vi.fn(() => ({})),
+  removeDeleted: vi.fn(async () => {}),
 }))
 vi.mock('./parser', () => ({ parseHarFile: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }),
+}))
 
 const store = useAppStore.getState
 const isDirty = () => selectIsDirty(store())
@@ -117,6 +121,14 @@ describe('persistSession', () => {
 const harFile = (name: string, ...starts: number[]) => {
   files.set(name, { entries: starts.map((start) => harEntry({ start })) })
   return new File([], name)
+}
+/** One whose first request has a note and whose last is pinned. */
+const annotatedFile = (name: string, ...starts: number[]) => {
+  const file = harFile(name, ...starts)
+  const { entries } = files.get(name)!
+  entries[0]!.comment = 'theirs'
+  entries.at(-1)!._pinned = true
+  return file
 }
 const files = new Map<string, HarLog>()
 
@@ -243,6 +255,51 @@ describe('with notes and pins', () => {
     expect(vi.mocked(toast.error).mock.lastCall?.[0]).toContain('broken.har')
     expect(store().fileName).toBe('a + b.har')
     expect(store().entries).toHaveLength(2)
+  })
+
+  it('takes over those in a file, and tells about them', async () => {
+    openFiles([annotatedFile('theirs.har', 0, 10, 20)])
+    await settle()
+    expect(store()).toMatchObject({ notes: { 0: { text: 'theirs' } }, pinnedIds: [2] })
+    const [message, options] = vi.mocked(toast).mock.lastCall!
+    expect(message).toBe('theirs.har came with 1 note and 1 pin')
+    ;(options!.action as Action).onClick({} as never)
+    expect(selectVisibleEntries(store()).map((e) => e.id)).toEqual([2, 0])
+  })
+
+  it('adds those of a merged file to its own', async () => {
+    store().setNote(1, 'mine')
+    store().togglePinned(1)
+    await mergeFile(annotatedFile('theirs.har', 150, 400))
+    expect(store()).toMatchObject({
+      notes: { 1: { text: 'mine' }, 3: { text: 'theirs' } },
+      pinnedIds: [1, 4],
+    })
+    expect(vi.mocked(toast.success).mock.lastCall![1]?.description).toBe('With 1 note and 1 pin.')
+  })
+
+  it('asks which one to go on with when a file is opened again, but only if notes differ', async () => {
+    const file = annotatedFile('theirs.har', 0, 10)
+    const earlier = {
+      ...{ id: 'x', fileName: 'theirs.har', usedAt: 1, isOpen: false, isOpenElsewhere: false },
+      ...{ files: [{ name: file.name, size: file.size, lastModified: file.lastModified }] },
+      ...{ requests: 2, host: '', startedAt: 0, notes: 1, pins: 1 },
+    }
+    vi.mocked(savedCaptures).mockResolvedValue([earlier])
+    const theirs = { notes: { 0: { text: 'theirs' } }, pinnedIds: [1] }
+    vi.mocked(savedAnnotations).mockReturnValue(theirs)
+    openFiles([file])
+    await settle()
+    expect(toast).toHaveBeenCalledOnce()
+    expect(removeDeleted).toHaveBeenLastCalledWith(['x'])
+
+    vi.mocked(removeDeleted).mockClear()
+    vi.mocked(savedAnnotations).mockReturnValue({ ...theirs, notes: { 0: { text: 'mine now' } } })
+    openFiles([file])
+    await settle()
+    expect(vi.mocked(toast).mock.lastCall![0]).toBe('You opened theirs.har before')
+    expect(removeDeleted).not.toHaveBeenCalled()
+    vi.mocked(savedCaptures).mockResolvedValue([])
   })
 
   it('leaves the capture as it is when no file can be read', async () => {

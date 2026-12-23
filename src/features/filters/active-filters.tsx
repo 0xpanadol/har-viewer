@@ -1,4 +1,5 @@
 import { EyeOff, X } from 'lucide-react'
+import { MARK_LABELS } from '@/har/annotations'
 import { FACET_KINDS, FACET_LABELS, type FacetKind } from '@/har/facets'
 import type { FilterCriteria } from '@/har/filter'
 import type { Page } from '@/har/pages'
@@ -52,6 +53,14 @@ function buildChips(c: FilterCriteria, pages: ReadonlyMap<string, Page>): Chip[]
         clear: () => s().setHidden(kind, []),
       })
     }
+  }
+  if (c.marks.length) {
+    chips.push({
+      key: 'marks',
+      label: 'Marked',
+      value: c.marks.map((mark) => MARK_LABELS[mark]).join(', '),
+      clear: () => s().setMarks([]),
+    })
   }
   if (c.minTime !== null || c.maxTime !== null) {
     chips.push({

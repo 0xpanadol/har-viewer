@@ -22,6 +22,7 @@ const PREFERENCE_KEYS = [
   'columnWidths',
   'urlPreviews',
   'groupByPage',
+  'exportAnnotations',
   'diffLayout',
   'wrapLines',
   'lineNumbers',

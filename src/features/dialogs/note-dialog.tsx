@@ -20,6 +20,7 @@ function NoteForm({ entry, onDone }: { entry: Entry; onDone: () => void }) {
   const existing = useAppStore((s) => s.notes[entry.id]?.text ?? '')
   const setNote = useAppStore((s) => s.setNote)
   const removeNote = useAppStore((s) => s.removeNote)
+  const isExported = useAppStore((s) => s.exportAnnotations)
   const [text, setText] = useState(existing)
 
   const save = () => {
@@ -57,7 +58,7 @@ function NoteForm({ entry, onDone }: { entry: Entry; onDone: () => void }) {
           rows={5}
         />
         <p className="mt-2 text-xs text-subtle-foreground">
-          Notes are stored in this browser and shown on the request row.
+          Notes stay in this browser{isExported ? ', and go along when you export requests' : ''}.
         </p>
       </DialogBody>
       <DialogFooter>

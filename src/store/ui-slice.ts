@@ -78,6 +78,8 @@ export interface UiSlice {
   urlPreviews: boolean
   /** Lists requests under the page they belong to, when a capture has more than one. */
   groupByPage: boolean
+  /** Whether what is exported takes its notes and pins along. */
+  exportAnnotations: boolean
   /** Ids of the pages whose requests are folded away. */
   collapsedPages: string[]
   diffLayout: DiffLayout
@@ -97,6 +99,7 @@ export interface UiSlice {
   setColumnWidths: (widths: ColumnWidths) => void
   setUrlPreviews: (enabled: boolean) => void
   setGroupByPage: (enabled: boolean) => void
+  setExportAnnotations: (enabled: boolean) => void
   togglePage: (id: string) => void
   setCollapsedPages: (ids: string[]) => void
   setDiffLayout: (layout: DiffLayout) => void
@@ -117,6 +120,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   columnWidths: {},
   urlPreviews: true,
   groupByPage: true,
+  exportAnnotations: true,
   collapsedPages: [],
   diffLayout: 'split',
   wrapLines: true,
@@ -133,6 +137,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   setColumnWidths: (columnWidths) => set({ columnWidths }),
   setUrlPreviews: (urlPreviews) => set({ urlPreviews }),
   setGroupByPage: (groupByPage) => set({ groupByPage }),
+  setExportAnnotations: (exportAnnotations) => set({ exportAnnotations }),
   togglePage: (id) => set({ collapsedPages: toggled(get().collapsedPages, id) }),
   setCollapsedPages: (collapsedPages) => set({ collapsedPages }),
   setDiffLayout: (diffLayout) => set({ diffLayout }),

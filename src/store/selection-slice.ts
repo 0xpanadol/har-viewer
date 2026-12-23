@@ -1,19 +1,13 @@
+import type { Annotations } from '@/har/annotations'
 import type { InspectorTab } from '@/har/search'
 import { toggled } from '@/lib/toggled'
 import type { AppState, SliceCreator } from './types'
 
-export interface Note {
-  text: string
-  updatedAt: number
-}
-
-export interface SelectionSlice {
+export interface SelectionSlice extends Annotations {
   /** The request shown in the inspector. */
   selectedId: number | null
   /** Rows ticked for bulk actions. */
   checkedIds: number[]
-  pinnedIds: number[]
-  notes: Record<number, Note>
 
   /** Moves the selection without changing whether the inspector is open. */
   select: (id: number) => void
@@ -73,7 +67,7 @@ export const createSelectionSlice: SliceCreator<SelectionSlice> = (set, get) => 
 
   togglePinned: (id) => set({ pinnedIds: toggled(get().pinnedIds, id) }),
 
-  setNote: (id, text) => set({ notes: { ...get().notes, [id]: { text, updatedAt: Date.now() } } }),
+  setNote: (id, text) => set({ notes: { ...get().notes, [id]: { text } } }),
 
   removeNote: (id) => {
     const { [id]: _removed, ...rest } = get().notes

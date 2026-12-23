@@ -8,6 +8,7 @@ import { formatBytes, shortenStart } from '@/lib/format'
 import { useAppStore } from '@/store'
 import { selectFacets, selectPages, selectUrlOptions, useCriteria } from '@/store/selectors'
 import { FacetList, FacetSection } from './facet-section'
+import { MarkSection } from './mark-section'
 import { RangeFacet } from './range-facet'
 import { SavedViews } from './saved-views'
 
@@ -83,6 +84,8 @@ export function FilterSidebar({ className }: { className?: string }) {
             />
           </FacetSection>
         )}
+
+        <MarkSection />
 
         <FacetSection {...sectionProps('statuses')}>
           <FacetList

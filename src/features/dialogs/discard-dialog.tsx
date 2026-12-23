@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { pluralize } from '@/lib/format'
+import { annotationsText } from '@/har/annotations'
 import { useAppStore } from '@/store'
 import { selectAnnotations } from '@/store/selectors'
 
@@ -17,8 +17,7 @@ export function DiscardDialog() {
   const dialog = useAppStore((s) => (s.dialog.type === 'discard' ? s.dialog : null))
   const closeDialog = useAppStore((s) => s.closeDialog)
   const fileName = useAppStore((s) => s.fileName)
-  const { notes, pins } = useAppStore(selectAnnotations)
-  const lost = [notes && pluralize(notes, 'note'), pins && pluralize(pins, 'pin')].filter(Boolean)
+  const annotations = useAppStore(selectAnnotations)
 
   return (
     <Dialog open={dialog !== null} onOpenChange={(open) => !open && closeDialog()}>
@@ -31,7 +30,7 @@ export function DiscardDialog() {
             </DialogHeader>
             <DialogBody>
               <p className="text-[13px]">
-                This deletes your {lost.join(' and ')} on this capture. It can’t be undone.
+                This deletes your {annotationsText(annotations)} on this capture. It can’t be undone.
               </p>
               {dialog.alternative && (
                 <p className="mt-2 text-xs text-muted-foreground">{dialog.alternative}</p>

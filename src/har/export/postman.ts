@@ -1,3 +1,4 @@
+import { noteIn } from '../annotations'
 import { findHeader } from '../headers'
 import type { HarEntry } from '../types'
 
@@ -27,6 +28,9 @@ function toItem(entry: HarEntry) {
       query: parsed ? [...parsed.searchParams].map(([key, value]) => ({ key, value })) : [],
     },
   }
+
+  const note = noteIn(entry)
+  if (note) request.description = note
 
   const text = entry.request?.postData?.text
   if (text) {

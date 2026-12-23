@@ -12,6 +12,7 @@ import { formatNumber } from '@/lib/format'
 import { EXPORT_FORMATS, exportEntries, exportTarget } from '@/services/export'
 import { useAppStore } from '@/store'
 import { useVisibleEntries } from '@/store/selectors'
+import { ExportAnnotationsItem } from './export-annotations-item'
 
 export function ExportMenu() {
   const checked = useAppStore((s) => s.checkedIds.length)
@@ -42,6 +43,7 @@ export function ExportMenu() {
             </span>
           </DropdownMenuItem>
         ))}
+        <ExportAnnotationsItem />
       </DropdownMenuContent>
     </DropdownMenu>
   )

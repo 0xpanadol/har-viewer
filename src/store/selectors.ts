@@ -1,4 +1,5 @@
 import { useShallow } from 'zustand/react/shallow'
+import { countAnnotations, NO_MARKS, type Annotations, type Marks } from '@/har/annotations'
 import { mainHost, type CaptureInfo } from '@/har/capture-info'
 import { computeFacets, countValues } from '@/har/facets'
 import {
@@ -31,10 +32,25 @@ export function selectCriteria(s: AppState): FilterCriteria {
   return criteria
 }
 
-const facetFiltered = memoizeOne((entries: Entry[], c: FilterCriteria) => filterEntries(entries, c))
+const asSet = () => memoizeOne((ids: number[]) => new Set(ids))
+const checkedSet = asSet()
+const pinnedSet = asSet()
+
+export const selectCheckedSet = (s: AppState) => checkedSet(s.checkedIds)
+export const selectPinnedSet = (s: AppState) => pinnedSet(s.pinnedIds)
+
+const marks = memoizeOne((notes: Annotations['notes'], pinned: ReadonlySet<number>): Marks => ({
+  notes,
+  pinned,
+}))
+export const selectMarks = (s: AppState): Marks => marks(s.notes, selectPinnedSet(s))
+
+const facetFiltered = memoizeOne(filterEntries)
 
 /** Every filter except the time window — what the histogram plots. */
-export const selectFilteredEntries = (s: AppState): Entry[] => facetFiltered(s.entries, selectCriteria(s))
+export const selectFilteredEntries = (s: AppState): Entry[] =>
+  // Other filters don't look at notes and pins, so changing one doesn't filter everything again.
+  facetFiltered(s.entries, selectCriteria(s), s.query || s.marks.length ? selectMarks(s) : NO_MARKS)
 
 const visible = memoizeOne(
   (
@@ -45,13 +61,6 @@ const visible = memoizeOne(
     pinned: ReadonlySet<number>,
   ) => pinFirst(sortEntries(applyTimeWindow(base, window, start), sort), pinned),
 )
-
-const asSet = () => memoizeOne((ids: number[]) => new Set(ids))
-const checkedSet = asSet()
-const pinnedSet = asSet()
-
-export const selectCheckedSet = (s: AppState) => checkedSet(s.checkedIds)
-export const selectPinnedSet = (s: AppState) => pinnedSet(s.pinnedIds)
 
 /** The requests to show: filtered, windowed, sorted, pinned first. */
 export const selectVisibleEntries = (s: AppState): Entry[] =>
@@ -99,21 +108,26 @@ const checkedAmong = memoizeOne((entries: Entry[], checked: ReadonlySet<number>)
 export const selectVisibleCheckedIds = (s: AppState): number[] =>
   s.checkedIds.length ? checkedAmong(selectVisibleEntries(s), selectCheckedSet(s)) : s.checkedIds
 
+const checkedEntries = memoizeOne((entries: Entry[], checked: ReadonlySet<number>) =>
+  entries.filter((e) => checked.has(e.id)),
+)
+/** What bulk actions are about: the ticked requests when there are any, otherwise everything visible. */
+export const selectTargetEntries = (s: AppState): Entry[] =>
+  s.checkedIds.length ? checkedEntries(s.entries, selectCheckedSet(s)) : selectVisibleEntries(s)
+
 const byId = memoizeOne((entries: Entry[]) => new Map(entries.map((e) => [e.id, e])))
 export const selectEntryMap = (s: AppState) => byId(s.entries)
 
 export const selectSelectedEntry = (s: AppState): Entry | undefined =>
   s.selectedId === null ? undefined : selectEntryMap(s).get(s.selectedId)
 
-const annotations = memoizeOne(
-  (present: ReadonlyMap<number, Entry>, notes: AppState['notes'], pinnedIds: number[]) => ({
-    notes: Object.keys(notes).filter((id) => present.has(Number(id))).length,
-    pins: pinnedIds.filter((id) => present.has(id)).length,
-  }),
-)
-
+const annotations = memoizeOne(countAnnotations)
 /** How many notes and pins there are, leaving out those on deleted requests. */
-export const selectAnnotations = (s: AppState) => annotations(selectEntryMap(s), s.notes, s.pinnedIds)
+export const selectAnnotations = (s: AppState) => annotations(s.entries, selectMarks(s))
+
+const targetAnnotations = memoizeOne(countAnnotations)
+export const selectTargetAnnotations = (s: AppState) =>
+  targetAnnotations(selectTargetEntries(s), selectMarks(s))
 
 const host = memoizeOne(mainHost)
 /** What the open capture is listed with once it is saved. */

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { pagesOf } from '../pages'
 import { entry, harEntry } from '../test-utils'
-import type { HarEntry } from '../types'
+import type { Entry, HarEntry } from '../types'
 import { buildHarDocument, sanitizeEntries } from './har'
+import { toPostmanCollection } from './postman'
 import { shellQuote, toAxios, toCurl, toPython, toPythonLiteral } from './snippets'
 import { toCookieHeader, toCsv, toNetscapeCookies } from './tabular'
 
@@ -92,6 +93,15 @@ describe('buildHarDocument', () => {
   })
 })
 
+describe('toPostmanCollection', () => {
+  it('describes a request with its note', () => {
+    const entries = [harEntry({ extra: { comment: 'slow' } }), harEntry()]
+    const { item } = JSON.parse(toPostmanCollection(entries, 'x')) as { item: Array<{ request: object }> }
+    expect(item[0]!.request).toMatchObject({ description: 'slow' })
+    expect(item[1]!.request).not.toHaveProperty('description')
+  })
+})
+
 describe('tabular exports', () => {
   it('escapes CSV cells', () => {
     const csv = toCsv([entry(0, { url: 'https://x.com/a,"b"' })])
@@ -104,6 +114,26 @@ describe('tabular exports', () => {
     const lastCells = (csv: string) => csv.split('\n').map((line) => line.split(',').at(-1))
     expect(lastCells(toCsv(entries, pages))).toEqual(['Page', 'Home', 'Page 2', 'No page'])
     expect(lastCells(toCsv(entries, pages.slice(0, 1)))[0]).toBe('Initiator')
+  })
+
+  it('has columns for notes and pins when there are any', () => {
+    const noted = entry(0, { extra: { comment: 'slow, since\nMonday' } })
+    const pinned = entry(1, { extra: { _pinned: true } })
+    const lastCells = (...entries: Entry[]) =>
+      toCsv(entries)
+        .split('\n')
+        .map((line) => line.split(',').slice(-2).join())
+    expect(lastCells(pinned, entry(2))).toEqual(['Initiator,Pinned', ',yes', ','])
+    const csv = toCsv([noted, pinned])
+    expect(csv).toContain('Initiator,Pinned,Note\n')
+    expect(csv).toContain(',"slow, since\nMonday"\n')
+  })
+
+  it('keeps spreadsheets from taking text for a formula', () => {
+    const csv = (comment: string) => toCsv([entry(0, { extra: { comment } })])
+    expect(csv('=1+1')).toMatch(/,'=1\+1$/)
+    expect(csv('- slow, too')).toMatch(/,"'- slow, too"$/)
+    expect(csv('a = b')).toMatch(/,a = b$/)
   })
 
   it('de-duplicates cookies by domain and name', () => {

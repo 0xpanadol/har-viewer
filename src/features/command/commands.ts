@@ -33,6 +33,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { GithubIcon, REPO_URL } from '@/components/brand'
+import { MARKS } from '@/har/annotations'
 import { toCurl } from '@/har/export/snippets'
 import { FACET_VALUES } from '@/har/facets'
 import { pickFile } from '@/lib/file-picker'
@@ -54,6 +55,7 @@ import { copyUrls, deleteEntries, deleteSelection } from '@/services/entry-actio
 import { EXPORT_FORMATS, exportEntries, exportTarget } from '@/services/export'
 import { useAppStore, type AppState } from '@/store'
 import {
+  selectAnnotations,
   selectFacets,
   selectPages,
   selectSelectedEntry,
@@ -96,6 +98,7 @@ export function buildCommands(state: AppState): CommandGroup[] {
   const checkedCount = state.checkedIds.length
   const deletable = selectVisibleCheckedIds(state).length
   const pages = selectPages(state)
+  const { notes, pins } = selectAnnotations(state)
   const target = checkedCount ? `${checkedCount} selected` : `${selectVisibleEntries(state).length} visible`
 
   const groups: CommandGroup[] = [
@@ -204,6 +207,13 @@ export function buildCommands(state: AppState): CommandGroup[] {
         icon: Timer,
         run: () => filterRequests((s) => s.setTimeRange(1000, null)),
       },
+      ...MARKS.filter((mark) => (mark === 'note' ? notes : pins) > 0).map((mark) => ({
+        id: `f-mark-${mark}`,
+        label: mark === 'note' ? 'Show only requests with a note' : 'Show only pinned requests',
+        icon: mark === 'note' ? NotebookPen : Pin,
+        keywords: ['marked', 'annotations'],
+        run: () => filterRequests((s) => s.setMarks([mark])),
+      })),
       ...selectFacets(state).kinds.map(({ value }) => ({
         id: `f-kind-${value}`,
         label: `Show only ${facetText(state, 'kinds', value)}`,
@@ -397,6 +407,12 @@ export function buildCommands(state: AppState): CommandGroup[] {
         label: state.urlPreviews ? 'Disable URL previews on hover' : 'Enable URL previews on hover',
         icon: Eye,
         run: () => store().setUrlPreviews(!state.urlPreviews),
+      },
+      {
+        id: 'p-export-notes',
+        label: state.exportAnnotations ? 'Leave notes and pins out of exports' : 'Export notes and pins too',
+        icon: NotebookPen,
+        run: () => store().setExportAnnotations(!state.exportAnnotations),
       },
       ...COLUMNS.filter(({ id }) => id !== 'url').map(({ id, label }) => ({
         id: `p-column-${id}`,

@@ -18,7 +18,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Columns** — add why a request failed, its initiator (`app.js:42`), protocol, priority, and which cache had it: memory, disk, a service worker or the CDN. Drag an edge to resize, double-click it to fit the content, or press `Shift` with `←` / `→` on a heading. Right-click the headings to sort, fit, hide and add.
 - **Grouped by page** — when a capture covers several page loads (_Preserve log_), requests are listed under the page they belong to, with its own DOMContentLoaded, Load and finish times. Pages fold away, can be ticked, exported or deleted as a whole, and `G` turns the grouping off.
 - **Kinds of requests** — Fetch/XHR, Doc, CSS, JS, Img and the rest, one click away as in browser dev tools. Works for captures from any browser: what the file doesn't say is worked out from its headers and content.
-- **Faceted filters** — page, status class, method, content type and domain with live counts, plus duration and size ranges with quick presets. Show only what you pick, or hide what's in the way (a tracker's domain, a polling URL) from the sidebar, a request's menu or the command palette.
+- **Faceted filters** — notes and pins, page, status class, method, content type and domain with live counts, plus duration and size ranges with quick presets. Show only what you pick, or hide what's in the way (a tracker's domain, a polling URL) from the sidebar, a request's menu or the command palette.
 - **Search** — URL, headers, bodies or everything; regex and invert modes. Matching rows show where the match was (headers, request/response body, cookies).
 - **Time histogram** — requests over time, stacked by status. Drag across it to zoom the table into a time window.
 - **Saved views** — name any filter combination and reapply it to any capture. Filters are also encoded in the URL for sharing.
@@ -48,7 +48,8 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Bulk actions** — tick rows (Shift-click for ranges) for export, diff or delete. Deletes are undoable.
 - **Edit and resend** (`R`) — change the method, URL, query, headers or body of a request and send it, as often as it takes, next to what the original got. Forms and GraphQL queries are edited by field, parameters and headers can be switched off or pasted in bulk, any response can be compared with the original line by line, and the edited request copies as cURL, fetch and so on. What you don't touch is sent exactly as captured. Requests go out from your browser, so the server has to allow other sites (CORS), and nothing is sent until you press Send.
 - **Recent captures** — what you open stays in your browser with its notes, pins, filters and place, even after you close it. Go back to any of it from the start page, the file menu, the command palette or the list of all captures (`O`, then `Enter` for the one before). Each tab shows one capture, and links in the list open another next to it. Captures can be renamed, and deleting one is undoable.
-- **Notes & pins**, **merge** several HAR files into one timeline without losing them or mixing up their pages.
+- **Notes & pins** — mark what matters (`N`, `P`), filter by it, and search what your notes say. They go along in every HAR you export, so whoever opens the file here sees them: notes as HAR's own `comment`, pins as the `_pinned` that HTTP Toolkit writes and reads. CSV files get columns for them and Postman requests a description. One click in the export menu leaves them out.
+- **Merge** several HAR files into one timeline without losing notes and pins or mixing up their pages.
 - **Command palette** (`⌘/Ctrl K`) for every action, plus full keyboard navigation (`?` lists shortcuts).
 
 **Under the hood**
@@ -153,7 +154,7 @@ window.HAR_VIEWER_HOST = {
 - **Server → Client**:
   - `{ type: 'hello', label?, creator?: { name, version }, acceptsEdits?: boolean }` — opens a live capture; `acceptsEdits` says that the server can send an edited request
   - `{ type: 'snapshot', entries: Array<{ id, entry }> }` — replaces all entries
-  - `{ type: 'entries/add' | 'entries/update', entries: Array<{ id, entry }> }` — upserts entries (set `entry.response._pending = true` for in-flight requests)
+  - `{ type: 'entries/add' | 'entries/update', entries: Array<{ id, entry }> }` — upserts entries (set `entry.response._pending = true` for in-flight requests; `entry.comment` becomes the request's note, and `entry._pinned = true` pins it)
   - `{ type: 'entries/remove', ids: number[] }` — removes entries
   - `{ type: 'ws/messages', id: number, messages: WebSocketMessage[] }` — appends WebSocket frames to an entry
   - `{ type: 'replay/result', requestId, status, statusText, headers, body, bodyEncoding?: 'base64', bodyTruncated?, durationMs, waitMs?, redirectedTo? }` / `{ type: 'replay/error', requestId, message }`

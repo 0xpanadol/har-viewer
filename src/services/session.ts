@@ -1,7 +1,9 @@
 import { createStore, delMany, get, keys, set } from 'idb-keyval'
+import type { Annotations } from '@/har/annotations'
 import { mainHost, type CaptureInfo, type SourceFile } from '@/har/capture-info'
 import { captureRange, toEntries } from '@/har/parse'
 import type { HarLog } from '@/har/types'
+import { pick } from '@/lib/pick'
 import { tryStorage } from '@/lib/web-storage'
 import { useAppStore, type AppState } from '@/store'
 import type { SavedCapture } from '@/store/library-slice'
@@ -279,6 +281,10 @@ async function listCaptures(): Promise<SavedCapture[]> {
   }
   return captures.toSorted((a, b) => b.usedAt - a.usedAt)
 }
+
+/** The notes and pins of a saved capture. */
+export const savedAnnotations = (id: string): Partial<Annotations> =>
+  pick(readRecord(id).state, ['notes', 'pinnedIds'])
 
 export function renameSession(id: string, fileName: string): void {
   const { info } = readRecord(id)

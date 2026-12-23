@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { harEntry } from '@/har/test-utils'
 import { nextTurn, settle } from './test-utils'
 
-const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }))
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
-/** Files have a character for each of their requests. */
+/** Files have a character for each of their requests, which is the note on it unless it is an x. */
 vi.mock('./parser', () => ({
-  parseHarFile: async (file: File) => ({ entries: Array.from({ length: file.size }, () => harEntry()) }),
+  parseHarFile: async (file: File) => ({
+    entries: [...(await file.text())].map((note) =>
+      harEntry({ extra: note === 'x' ? {} : { comment: note } }),
+    ),
+  }),
 }))
 vi.mock('idb-keyval', () => ({
   createStore: vi.fn(),
@@ -391,6 +395,23 @@ describe('saved captures', () => {
     await tab.open('a.har', 3)
     expect(tab.store().savedCaptures!.map((c) => c.pins)).toEqual([0, 1, 0])
     expect(toast.mock.lastCall![1]).toMatchObject({ description: 'That one has your 1 pin.' })
+  })
+
+  it('are replaced as well when all their notes are those of the file', async () => {
+    const tab = await openTab()
+    const noted = new File(['abx'], 'noted.har', { lastModified: 1 })
+    const openNoted = () => tab.act(({ openFiles }) => openFiles([noted]))
+    await openNoted()
+    await openNoted()
+    expect(tab.saved()).toEqual(['noted.har'])
+    expect(toast.mock.calls.map(([message]) => message as string)).toEqual(
+      Array(2).fill('noted.har came with 2 notes'),
+    )
+
+    tab.store().setNote(0, 'mine')
+    await openNoted()
+    expect(tab.saved()).toEqual(['noted.har', 'noted.har'])
+    expect(toast.mock.lastCall![0]).toBe('You opened noted.har before')
   })
 
   it('include those from before they were listed', async () => {

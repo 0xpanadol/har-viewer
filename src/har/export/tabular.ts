@@ -1,15 +1,24 @@
+import { isPinnedIn, noteIn } from '../annotations'
 import { CACHE_LABELS } from '../cache'
 import type { Page } from '../pages'
 import type { Entry, HarCookie, HarEntry } from '../types'
 
+/** Spreadsheets take text that starts with one of these for a formula, such as a note with a dash. */
+const FORMULA_START = /^[=+\-@\t\r]/
+
 const csvCell = (value: string | number) => {
-  const s = String(value)
+  const s = typeof value === 'string' && FORMULA_START.test(value) ? `'${value}` : String(value)
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-/** Says which page each request belongs to when there are several to tell apart. */
+/**
+ * Says which page each request belongs to when there are several to tell apart, and what is pinned or
+ * noted when something is.
+ */
 export function toCsv(entries: readonly Entry[], pages: readonly Page[] = []): string {
   const titles = pages.length > 1 ? new Map(pages.map((page) => [page.id, page.title])) : null
+  const hasPins = entries.some((e) => isPinnedIn(e.raw))
+  const hasNotes = entries.some((e) => noteIn(e.raw))
   const header = [
     '#',
     'Method',
@@ -27,6 +36,8 @@ export function toCsv(entries: readonly Entry[], pages: readonly Page[] = []): s
     'Cache',
     'Initiator',
     ...(titles ? ['Page'] : []),
+    ...(hasPins ? ['Pinned'] : []),
+    ...(hasNotes ? ['Note'] : []),
   ]
   const rows = entries.map((e) => [
     e.id + 1,
@@ -45,6 +56,8 @@ export function toCsv(entries: readonly Entry[], pages: readonly Page[] = []): s
     e.cache && CACHE_LABELS[e.cache],
     e.initiator,
     ...(titles ? [titles.get(e.page) ?? ''] : []),
+    ...(hasPins ? [isPinnedIn(e.raw) ? 'yes' : ''] : []),
+    ...(hasNotes ? [noteIn(e.raw)] : []),
   ])
   return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\n')
 }

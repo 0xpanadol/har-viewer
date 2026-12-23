@@ -32,6 +32,10 @@ export interface HarEntry {
   connection?: string
   pageref?: string
   cache?: Record<string, unknown>
+  /** A note that somebody made on it (see ./annotations). */
+  comment?: string
+  /** HTTP Toolkit, and this viewer. */
+  _pinned?: boolean
   _initiator?: HarInitiator
   /** How urgent it was in the end, and at first. Chrome, Edge, Safari and Firefox. */
   _priority?: string

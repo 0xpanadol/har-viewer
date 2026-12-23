@@ -189,3 +189,36 @@ describe('capture-slice live entry upserts', () => {
     store.closeCapture()
   })
 })
+
+describe('notes and pins that requests come with', () => {
+  const noted = (comment: string, _pinned?: boolean) => harEntry({ extra: { comment, _pinned } })
+
+  it('do not come back after a saved capture was left without them', () => {
+    const store = createTestStore()
+    const log = { entries: [noted('theirs', true)] }
+    store.getState().openCapture({ log, fileName: 'a.har', state: { notes: {}, pinnedIds: [] } })
+    expect(store.getState()).toMatchObject({ notes: {}, pinnedIds: [] })
+  })
+
+  it('follow a live capture, but not over what the user did with them', () => {
+    const store = createTestStore()
+    const live = store.getState()
+    live.openLive({ label: 'proxy' })
+    live.snapshotLive([{ id: 1, entry: noted('one', true) }])
+    live.upsertLiveEntries([{ id: 2, entry: noted('two') }])
+    expect(store.getState()).toMatchObject({
+      notes: { 1: { text: 'one' }, 2: { text: 'two' } },
+      pinnedIds: [1],
+    })
+
+    live.setNote(1, 'mine')
+    live.removeNote(2)
+    live.togglePinned(1)
+    live.upsertLiveEntries([{ id: 1, entry: noted('one', true) }])
+    live.snapshotLive([1, 2].map((id) => ({ id, entry: noted(id === 1 ? 'one' : 'two', id === 1) })))
+    expect(store.getState()).toMatchObject({ notes: { 1: { text: 'mine' } }, pinnedIds: [] })
+
+    live.upsertLiveEntries([{ id: 1, entry: noted('changed there') }])
+    expect(store.getState().notes[1]?.text).toBe('changed there')
+  })
+})

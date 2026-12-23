@@ -51,9 +51,10 @@ interface FacetListProps<Option extends FacetOption> {
   options: readonly Option[]
   selected: readonly string[]
   hidden?: readonly string[]
-  onToggle: (value: string) => void
-  onOnly: (value: string) => void
-  onHide: (value: string) => void
+  onToggle: (value: Option['value']) => void
+  onOnly: (value: Option['value']) => void
+  /** Missing when values can't be hidden. */
+  onHide?: (value: Option['value']) => void
   renderLabel?: (option: Option) => ReactNode
   /** What to call a value whose own text says little. */
   nameOf?: (option: Option) => string
@@ -93,7 +94,7 @@ export function FacetList<Option extends FacetOption>({
             <label
               className="flex h-7 min-w-0 flex-1 cursor-default items-center gap-2 px-1.5 text-xs select-none"
               onClick={(e) => {
-                if (!e.altKey) return
+                if (!e.altKey || !onHide) return
                 e.preventDefault()
                 onHide(value)
               }}
@@ -127,16 +128,18 @@ export function FacetList<Option extends FacetOption>({
               >
                 Only
               </button>
-              <button
-                type="button"
-                onClick={() => onHide(value)}
-                className={cn(action, isHidden ? 'text-danger' : revealed)}
-                aria-label={`Hide ${name}`}
-                aria-pressed={isHidden}
-                title={isHidden ? 'Show again' : `Hide (${ALT}-click the row)`}
-              >
-                <EyeOff className="size-3.5" />
-              </button>
+              {onHide && (
+                <button
+                  type="button"
+                  onClick={() => onHide(value)}
+                  className={cn(action, isHidden ? 'text-danger' : revealed)}
+                  aria-label={`Hide ${name}`}
+                  aria-pressed={isHidden}
+                  title={isHidden ? 'Show again' : `Hide (${ALT}-click the row)`}
+                >
+                  <EyeOff className="size-3.5" />
+                </button>
+              )}
             </div>
           </li>
         )

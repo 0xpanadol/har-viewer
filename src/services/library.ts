@@ -1,5 +1,4 @@
 import { toast } from 'sonner'
-import type { CaptureInfo } from '@/har/capture-info'
 import { pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
 import type { SavedCapture } from '@/store/library-slice'
@@ -8,10 +7,6 @@ import * as session from './session'
 /* The captures that are kept in this browser, apart from the one that is open. */
 
 const store = () => useAppStore.getState()
-
-/** "2 notes and 1 pin" */
-export const annotationsText = ({ notes, pins }: Pick<CaptureInfo, 'notes' | 'pins'>): string =>
-  [notes && pluralize(notes, 'note'), pins && pluralize(pins, 'pin')].filter(Boolean).join(' and ')
 
 /** Looks up what is saved. Other tabs add to it and take from it as well. */
 export async function refreshCaptures(): Promise<void> {

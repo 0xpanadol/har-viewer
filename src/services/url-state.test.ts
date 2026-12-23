@@ -17,6 +17,7 @@ describe('filters in the page address', () => {
       kinds: ['fetch', 'doc'],
       statuses: ['4xx'],
       urls: ['x.com/a,b', 'x.com/c&d'],
+      marks: ['note' as const],
       hidden: { domains: ['ads.com', 'x.net:8080'], urls: ['x.com/ping'], kinds: ['img'] },
       minTime: 0,
       maxSize: 1024,

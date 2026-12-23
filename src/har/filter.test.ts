@@ -42,6 +42,26 @@ const entries = [
 ]
 
 describe('filterEntries', () => {
+  it('shows requests with a note, a pin, or either', () => {
+    const marks = { notes: { 1: { text: 'Token expired?' } }, pinned: new Set([1, 2]) }
+    const ids = (c: Partial<FilterCriteria>) =>
+      filterEntries(entries, { ...EMPTY_CRITERIA, ...c }, marks).map((e) => e.id)
+    expect(ids({ marks: ['note'] })).toEqual([1])
+    expect(ids({ marks: ['pin'] })).toEqual([1, 2])
+    expect(ids({ marks: ['note', 'pin'], methods: ['GET'] })).toEqual([2])
+    expect(countActiveFilters({ ...EMPTY_CRITERIA, marks: ['note', 'pin'] })).toBe(1)
+  })
+
+  it('finds what notes say, unless only headers or bodies are searched', () => {
+    const marks = { notes: { 1: { text: 'Token expired?' } }, pinned: new Set<number>() }
+    const ids = (c: Partial<FilterCriteria>) =>
+      filterEntries(entries, { ...EMPTY_CRITERIA, query: 'expired', ...c }, marks).map((e) => e.id)
+    expect(ids({})).toEqual([1])
+    expect(ids({ scope: 'all' })).toEqual([1])
+    expect(ids({ scope: 'body' })).toEqual([])
+    expect(ids({ negate: true })).toEqual([0, 2, 3])
+  })
+
   it('returns everything for empty criteria', () => {
     expect(filterEntries(entries, EMPTY_CRITERIA)).toHaveLength(4)
   })

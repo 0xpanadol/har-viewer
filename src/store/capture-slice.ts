@@ -1,3 +1,4 @@
+import { annotationsIn, type Annotations } from '@/har/annotations'
 import type { SourceFile } from '@/har/capture-info'
 import { EMPTY_CRITERIA } from '@/har/filter'
 import { mergeLog } from '@/har/merge'
@@ -85,6 +86,19 @@ const RESET_PER_FILE = {
   inspectorOpen: false,
 }
 
+/** What there is with the notes and pins that added requests came with. */
+function annotatedWith(
+  { notes, pinnedIds }: Annotations,
+  added: readonly Entry[],
+  before?: ReadonlyMap<number, Entry>,
+): Annotations {
+  const found = annotationsIn(added, before)
+  return {
+    notes: Object.keys(found.notes).length ? { ...notes, ...found.notes } : notes,
+    pinnedIds: found.pinnedIds.length ? [...new Set([...pinnedIds, ...found.pinnedIds])] : pinnedIds,
+  }
+}
+
 export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
   fileName: '',
   files: [],
@@ -115,6 +129,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       comparison: null,
       loading: null,
       ...RESET_PER_FILE,
+      ...annotationsIn(entries),
       ...EMPTY_CRITERIA,
       view: 'requests',
       ...state,
@@ -131,6 +146,10 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     // Deletions can't be undone past a merge, and what was noted on them must not end up on the
     // added requests, which may get the same ids.
     const present = new Set(s.entries.map((e) => e.id))
+    const kept = {
+      notes: Object.fromEntries(Object.entries(s.notes).filter(([id]) => present.has(Number(id)))),
+      pinnedIds: s.pinnedIds.filter((id) => present.has(id)),
+    }
     set({
       source: 'file',
       live: null,
@@ -141,8 +160,10 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       range,
       undoStack: [],
       loading: null,
-      pinnedIds: s.pinnedIds.filter((id) => present.has(id)),
-      notes: Object.fromEntries(Object.entries(s.notes).filter(([id]) => present.has(Number(id)))),
+      ...annotatedWith(
+        kept,
+        entries.filter((e) => !present.has(e.id)),
+      ),
       timeWindow: s.timeWindow && [s.timeWindow[0] + shift, s.timeWindow[1] + shift],
     })
   },
@@ -220,7 +241,8 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     if (get().source !== 'live') return
     const entries = incoming.map(({ id, entry }) => toEntry(entry, id))
     const present = new Set(entries.map((e) => e.id))
-    const { selectedId, checkedIds, inspectorOpen } = get()
+    const { entries: previous, selectedId, checkedIds, inspectorOpen } = get()
+    const before = new Map(previous.map((e) => [e.id, e]))
     const nextSelected = selectedId !== null && present.has(selectedId) ? selectedId : null
     set({
       entries,
@@ -228,6 +250,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       selectedId: nextSelected,
       inspectorOpen: nextSelected !== null && inspectorOpen,
       checkedIds: checkedIds.filter((id) => present.has(id)),
+      ...annotatedWith(get(), entries, before),
     })
   },
 
@@ -254,7 +277,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     }
     let nextRange = range
     for (const e of byId.values()) nextRange = growRange(nextRange, e)
-    set({ entries: nextEntries, range: nextRange })
+    set({ entries: nextEntries, range: nextRange, ...annotatedWith(get(), [...byId.values()], existingById) })
   },
 
   appendLiveWsMessages: (id, messages) => {
