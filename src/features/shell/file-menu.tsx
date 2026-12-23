@@ -78,7 +78,7 @@ export function FileMenu() {
         >
           <GitCompareArrows /> Compare with…
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void openSample()}>
+        <DropdownMenuItem onSelect={openSample}>
           <FlaskConical /> Load sample capture
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -88,7 +88,7 @@ export function FileMenu() {
             <DropdownMenuShortcut>{MOD} S</DropdownMenuShortcut>
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem variant="danger" onSelect={() => void closeCapture()}>
+        <DropdownMenuItem variant="danger" onSelect={closeCapture}>
           <X /> Close capture
         </DropdownMenuItem>
       </DropdownMenuContent>

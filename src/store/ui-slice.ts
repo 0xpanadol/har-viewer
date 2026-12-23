@@ -25,6 +25,7 @@ export type DialogState =
   | { type: 'note'; entryId: number }
   | { type: 'diff'; ids: [number, number] }
   | { type: 'replay'; entryId: number }
+  | { type: 'discard'; title: string; confirmLabel: string; alternative?: string; onConfirm: () => void }
 
 export interface UiSlice {
   theme: ThemePreference

@@ -1,4 +1,5 @@
 import { EMPTY_CRITERIA } from '@/har/filter'
+import { mergeLog } from '@/har/merge'
 import { captureRange, growRange, toEntries, toEntry } from '@/har/parse'
 import type { CaptureRange, Entry, HarEntry, HarLog, WebSocketMessage } from '@/har/types'
 import type { SessionState } from './session-state'
@@ -53,6 +54,8 @@ export interface CaptureSlice {
   live: LiveInfo | null
   setLoading: (loading: LoadingState | null) => void
   openCapture: (input: OpenCaptureInput) => void
+  /** Adds a log to the open capture, which keeps its notes, pins, filters and selection. */
+  mergeCapture: (input: { log: HarLog; fileName: string }) => void
   closeCapture: () => void
   removeEntries: (ids: readonly number[], nextSelectedId: number | null) => void
   undoRemove: () => boolean
@@ -107,6 +110,31 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       ...EMPTY_CRITERIA,
       view: 'requests',
       ...state,
+    })
+  },
+
+  mergeCapture: ({ log: added, fileName }) => {
+    const s = get()
+    if (!s.log) return
+    const { log, entries } = mergeLog(s.log, s.entries, added)
+    const range = captureRange(entries)
+    // The window is relative to the start of the capture, which the added requests may move.
+    const shift = s.range.start - range.start
+    // Deletions can't be undone past a merge, and what was noted on them must not end up on the
+    // added requests, which may get the same ids.
+    const present = new Set(s.entries.map((e) => e.id))
+    set({
+      source: 'file',
+      live: null,
+      log,
+      fileName,
+      entries,
+      range,
+      undoStack: [],
+      loading: null,
+      pinnedIds: s.pinnedIds.filter((id) => present.has(id)),
+      notes: Object.fromEntries(Object.entries(s.notes).filter(([id]) => present.has(Number(id)))),
+      timeWindow: s.timeWindow && [s.timeWindow[0] + shift, s.timeWindow[1] + shift],
     })
   },
 

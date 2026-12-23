@@ -88,7 +88,7 @@ export function WelcomeScreen() {
 
         <div className="mt-4 flex items-center gap-3 text-xs text-muted-foreground">
           <span>No file handy?</span>
-          <Button variant="outline" size="sm" onClick={() => void openSample()}>
+          <Button variant="outline" size="sm" onClick={openSample}>
             <FlaskConical /> Explore a sample capture
           </Button>
         </div>

@@ -102,6 +102,16 @@ export const selectEntryMap = (s: AppState) => byId(s.entries)
 export const selectSelectedEntry = (s: AppState): Entry | undefined =>
   s.selectedId === null ? undefined : selectEntryMap(s).get(s.selectedId)
 
+const annotations = memoizeOne(
+  (present: ReadonlyMap<number, Entry>, notes: AppState['notes'], pinnedIds: number[]) => ({
+    notes: Object.keys(notes).filter((id) => present.has(Number(id))).length,
+    pins: pinnedIds.filter((id) => present.has(id)).length,
+  }),
+)
+
+/** How many notes and pins there are, leaving out those on deleted requests. */
+export const selectAnnotations = (s: AppState) => annotations(selectEntryMap(s), s.notes, s.pinnedIds)
+
 const duplicates = memoizeOne((entries: Entry[]) => {
   const seen = new Map<string, number>()
   for (const e of entries) seen.set(`${e.method} ${e.url}`, (seen.get(`${e.method} ${e.url}`) ?? 0) + 1)

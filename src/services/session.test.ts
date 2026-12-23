@@ -84,7 +84,7 @@ async function openTab({
     },
     async closeCapture() {
       focus()
-      await capture.closeCapture()
+      capture.closeCapture()
       await settle()
     },
     save: async () => {
@@ -184,9 +184,23 @@ describe('sessions', () => {
     expect([second.fileName(), second.notes()]).toEqual(['a.har', ['original']])
 
     second.store().setNote(0, 'changed in the copy')
-    await second.closeCapture()
     const reloaded = await first.reload()
     expect([reloaded.fileName(), reloaded.notes()]).toEqual(['a.har', ['original']])
+  })
+
+  it('gives up an untouched copy without asking, but not one with changed notes', async () => {
+    const first = await openTab()
+    await first.open('a.har')
+    first.store().setNote(0, 'original')
+    const untouched = await openTab()
+    await untouched.closeCapture()
+    expect(untouched.store().log).toBeNull()
+
+    const changed = await first.duplicate()
+    changed.store().setNote(1, 'another')
+    await changed.closeCapture()
+    expect(changed.store().dialog.type).toBe('discard')
+    expect(changed.fileName()).toBe('a.har')
   })
 
   it('saves the copy, so it survives a reload of its own', async () => {

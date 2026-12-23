@@ -35,7 +35,7 @@ import {
   closeCapture,
   loadComparison,
   mergeFile,
-  openFile,
+  openFiles,
   openSample,
   persistSession,
 } from '@/services/capture'
@@ -63,7 +63,7 @@ const store = useAppStore.getState
 
 export async function openFromPicker(): Promise<void> {
   const file = await pickFile()
-  if (file) await openFile(file)
+  if (file) openFiles([file])
 }
 
 /** Every palette action, derived from current state so only applicable commands appear. */
@@ -259,8 +259,8 @@ export function buildCommands(state: AppState): CommandGroup[] {
         shortcut: [MOD, 'S'],
         run: () => void persistSession({ notify: true }),
       },
-      { id: 'file-sample', label: 'Load sample capture', icon: FlaskConical, run: () => void openSample() },
-      { id: 'file-close', label: 'Close capture', icon: X, run: () => void closeCapture() },
+      { id: 'file-sample', label: 'Load sample capture', icon: FlaskConical, run: openSample },
+      { id: 'file-close', label: 'Close capture', icon: X, run: closeCapture },
     ],
   })
 

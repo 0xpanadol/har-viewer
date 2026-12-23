@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { entry, harEntry } from '../test-utils'
-import { mergeLogs, sanitizeEntries } from './har'
+import { sanitizeEntries } from './har'
 import { shellQuote, toAxios, toCurl, toPython, toPythonLiteral } from './snippets'
 import { toCookieHeader, toCsv, toNetscapeCookies } from './tabular'
 
@@ -89,14 +89,5 @@ describe('tabular exports', () => {
     const txt = toNetscapeCookies([a])
     expect(txt.match(/\tsid\t/g)).toHaveLength(1)
     expect(toCookieHeader([a])).toBe('sid=1')
-  })
-})
-
-describe('mergeLogs', () => {
-  it('orders merged entries chronologically', () => {
-    const merged = mergeLogs([{ entries: [harEntry({ start: 50 })] }, { entries: [harEntry({ start: 10 })] }])
-    expect(merged.entries.map((e) => e.startedDateTime)).toEqual(
-      [...merged.entries.map((e) => e.startedDateTime)].sort(),
-    )
   })
 })

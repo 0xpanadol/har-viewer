@@ -1,9 +1,11 @@
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { harEntry } from '@/har/test-utils'
+import type { HarLog } from '@/har/types'
 import { useAppStore } from '@/store'
 import { selectIsDirty } from '@/store/selectors'
-import { persistSession } from './capture'
+import { closeCapture, mergeFile, openFiles, openSample, persistSession } from './capture'
+import { parseHarFile } from './parser'
 import { clearSession, writeSession } from './session'
 
 vi.hoisted(() => {
@@ -14,6 +16,8 @@ vi.hoisted(() => {
     setItem: (key: string, value: string) => void items.set(key, value),
     removeItem: (key: string) => void items.delete(key),
   })
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0))
+  vi.stubGlobal('window', { location: { hash: '' } })
 })
 
 vi.mock(import('./session'), async (original) => ({
@@ -21,6 +25,7 @@ vi.mock(import('./session'), async (original) => ({
   writeSession: vi.fn(),
   clearSession: vi.fn(),
 }))
+vi.mock('./parser', () => ({ parseHarFile: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const store = useAppStore.getState
@@ -111,5 +116,115 @@ describe('persistSession', () => {
     await saving
     expect(toast.error).not.toHaveBeenCalled()
     expect(store().savedEntries).toBeNull()
+  })
+})
+
+/** A file whose requests start at the given times. */
+const harFile = (name: string, ...starts: number[]) => {
+  files.set(name, { entries: starts.map((start) => harEntry({ start })) })
+  return new File([], name)
+}
+const files = new Map<string, HarLog>()
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+describe('with notes and pins', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(writeSession).mockReset().mockResolvedValue()
+    vi.mocked(parseHarFile).mockImplementation(async (file) => {
+      const log = files.get(file.name)
+      if (!log) throw new Error('This is not a HAR file.')
+      return log
+    })
+    store().closeDialog()
+    const starts = [100, 200, 300]
+    store().openCapture({
+      log: { entries: starts.map((start) => harEntry({ start })) },
+      fileName: 'first.har',
+    })
+  })
+
+  const dialog = () => {
+    const { dialog } = store()
+    return dialog.type === 'discard' ? dialog : null
+  }
+
+  it('keeps them on the same requests when another file is merged in', async () => {
+    store().setNote(1, 'slow')
+    store().togglePinned(2)
+    store().select(1)
+    store().setQuery('example')
+    store().setTimeWindow([0, 50])
+    await mergeFile(harFile('second.har', 0, 150))
+
+    const { entries, notes, range } = store()
+    expect(entries.map((e) => [e.id, e.startTime - range.start])).toEqual([
+      [3, 0],
+      [0, 100],
+      [4, 150],
+      [1, 200],
+      [2, 300],
+    ])
+    expect(notes[1]?.text).toBe('slow')
+    expect(store()).toMatchObject({ pinnedIds: [2], selectedId: 1, query: 'example', timeWindow: [100, 150] })
+    expect(store().fileName).toBe('first + second.har')
+    expect(vi.mocked(writeSession).mock.lastCall?.[0].ids).toEqual([3, 0, 4, 1, 2])
+    expect(isDirty()).toBe(false)
+  })
+
+  it('does not hand the note of a deleted request to a merged one', async () => {
+    store().setNote(2, 'about the deleted one')
+    store().togglePinned(2)
+    store().removeEntries([2], null)
+    await mergeFile(harFile('second.har', 400))
+    expect(store().entries.map((e) => e.id)).toEqual([0, 1, 2])
+    expect(store()).toMatchObject({ notes: {}, pinnedIds: [] })
+  })
+
+  it('keeps the last save of the capture when the merged one does not fit', async () => {
+    await persistSession()
+    vi.mocked(clearSession).mockClear()
+    vi.mocked(writeSession).mockRejectedValueOnce(new DOMException('', 'QuotaExceededError'))
+    await mergeFile(harFile('second.har', 400))
+    expect(clearSession).not.toHaveBeenCalled()
+    expect(isDirty()).toBe(true)
+  })
+
+  it.each([
+    ['opening a file', () => openFiles([harFile('second.har', 0)]), 'second.har'],
+    ['loading the sample', openSample, 'sample-shop.har'],
+    ['closing the capture', closeCapture, ''],
+  ])('asks before %s deletes them', async (_, act, next) => {
+    store().setNote(1, 'slow')
+    act()
+    await settle()
+    expect(store().fileName).toBe('first.har')
+
+    dialog()!.onConfirm()
+    await settle()
+    expect(store()).toMatchObject({ fileName: next, notes: {} })
+  })
+
+  it('does not ask without any, or when only deleted requests had them', async () => {
+    store().setNote(1, 'slow')
+    store().removeEntries([1], null)
+    openFiles([harFile('second.har', 0)])
+    await settle()
+    expect(dialog()).toBeNull()
+    expect(store().fileName).toBe('second.har')
+  })
+
+  it('opens the first file that can be read and merges the rest into it', async () => {
+    openFiles([new File([], 'broken.har'), harFile('a.har', 0), harFile('b.har', 10)])
+    await settle()
+    expect(vi.mocked(toast.error).mock.lastCall?.[0]).toContain('broken.har')
+    expect(store().fileName).toBe('a + b.har')
+    expect(store().entries).toHaveLength(2)
+  })
+
+  it('leaves the capture as it is when no file can be read', async () => {
+    openFiles([new File([], 'broken.har')])
+    await settle()
+    expect(store()).toMatchObject({ fileName: 'first.har', loading: null })
   })
 })

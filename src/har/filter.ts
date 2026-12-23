@@ -149,7 +149,8 @@ export function sortEntries(entries: Entry[], sort: SortState): Entry[] {
   if (!sort.column) return entries
   const compare = COMPARATORS[sort.column]
   const dir = sort.direction === 'asc' ? 1 : -1
-  return entries.toSorted((a, b) => compare(a, b) * dir || a.id - b.id)
+  // Equal rows stay in capture order, because the sort is stable.
+  return entries.toSorted((a, b) => compare(a, b) * dir)
 }
 
 /** Pinned entries float to the top, keeping their relative order. */

@@ -15,8 +15,6 @@ import { useGlobalShortcuts } from '@/features/shortcuts/use-global-shortcuts'
 import { DropOverlay, LoadingScreen } from '@/features/welcome/status-screens'
 import { WelcomeScreen } from '@/features/welcome/welcome-screen'
 
-const onDropFiles = (files: File[]) => void openFiles(files)
-
 function useDocumentTitle() {
   const fileName = useAppStore((s) => s.fileName)
   useEffect(() => {
@@ -30,7 +28,7 @@ export function App() {
   const live = useAppStore((s) => s.live)
   const isLiveEnv = streamConfig() !== null
   const [restoring, setRestoring] = useState(!isLiveEnv)
-  const dragging = useFileDrop(onDropFiles)
+  const dragging = useFileDrop(openFiles)
 
   useThemeEffect()
   usePreferenceSync()

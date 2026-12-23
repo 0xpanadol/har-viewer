@@ -73,16 +73,3 @@ export function sanitizeEntries(entries: HarEntry[]): HarEntry[] {
     return e
   })
 }
-
-/** Concatenates logs and orders entries chronologically. */
-export function mergeLogs(logs: HarLog[]): HarLog {
-  const entries = logs
-    .flatMap((log) => log.entries)
-    .toSorted((a, b) => Date.parse(a.startedDateTime) - Date.parse(b.startedDateTime))
-  return {
-    version: '1.2',
-    creator: { name: 'HAR Viewer (merged)', version: CREATOR.version },
-    pages: logs.flatMap((log) => log.pages ?? []),
-    entries,
-  }
-}

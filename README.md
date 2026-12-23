@@ -42,7 +42,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Copy as** cURL, fetch, axios, Python requests, HTTPie, wget or PowerShell (properly shell-quoted).
 - **Export** HAR, sanitized HAR (credentials, cookies, secret-looking payloads and query params redacted), CSV, Postman collection, or cookies (Netscape `cookies.txt` / JSON) — for ticked rows or everything visible.
 - **Bulk actions** — tick rows (Shift-click for ranges) for export, diff or delete. Deletes are undoable.
-- **Notes & pins**, **replay** (subject to CORS), **merge** several HAR files into one timeline.
+- **Notes & pins**, **replay** (subject to CORS), **merge** several HAR files into one timeline without losing them.
 - **Command palette** (`⌘/Ctrl K`) for every action, plus full keyboard navigation (`?` lists shortcuts).
 
 **Under the hood**

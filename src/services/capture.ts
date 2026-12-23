@@ -1,10 +1,10 @@
 import { toast } from 'sonner'
-import { mergeLogs } from '@/har/export/har'
 import { toEntries, withEntries } from '@/har/parse'
 import type { HarLog } from '@/har/types'
 import { baseName } from '@/lib/download'
 import { formatBytes, pluralize } from '@/lib/format'
-import { useAppStore } from '@/store'
+import { useAppStore, type AppState } from '@/store'
+import { selectAnnotations } from '@/store/selectors'
 import { disconnectStream } from './stream'
 import { parseHarFile } from './parser'
 import * as session from './session'
@@ -80,55 +80,86 @@ export async function persistSession({ notify = false } = {}): Promise<void> {
   }
 }
 
-/** First capture of the visit keeps filters from a shared link; later opens start clean. */
-function open(log: HarLog, fileName: string) {
-  const firstCapture = store().log === null
-  store().openCapture({ log, fileName })
-  if (firstCapture) applyCriteriaFromHash()
+/* ─── Opening, merging and closing ─── */
+
+/** The notes and pins of a session copied from another tab, which still has them. */
+let copied: Pick<AppState, 'notes' | 'pinnedIds'> | null = null
+
+function wouldLoseAnnotations(): boolean {
+  const { notes, pinnedIds } = store()
+  if (notes === copied?.notes && pinnedIds === copied.pinnedIds) return false
+  const count = selectAnnotations(store())
+  return count.notes + count.pins > 0
 }
 
-export async function openFile(file: File): Promise<void> {
-  try {
-    const log = await parseWithProgress(file)
-    disconnectStream()
-    open(log, file.name)
-    await persistSession()
-  } catch (error) {
-    store().setLoading(null)
-    toast.error(`Couldn’t open ${file.name}`, { description: messageOf(error) })
+/** Replaces or closes the capture, asking first when that would delete the user's notes or pins. */
+function discardCapture(
+  question: { title: string; confirmLabel: string; alternative?: string },
+  discard: () => Promise<unknown>,
+): void {
+  if (wouldLoseAnnotations()) {
+    store().openDialog({ type: 'discard', ...question, onConfirm: () => void discard() })
+  } else {
+    void discard()
   }
 }
 
-export async function openSample(): Promise<void> {
+/** First capture of the visit keeps filters from a shared link; later opens start clean. */
+async function open(log: HarLog, fileName: string): Promise<void> {
   disconnectStream()
-  const { createSampleLog } = await import('@/har/sample')
-  open(createSampleLog(), 'sample-shop.har')
+  const firstCapture = store().log === null
+  store().openCapture({ log, fileName })
+  if (firstCapture) applyCriteriaFromHash()
   await persistSession()
 }
 
+/** Tells whether the file could be read. */
+async function openFile(file: File): Promise<boolean> {
+  try {
+    await open(await parseWithProgress(file), file.name)
+    return true
+  } catch (error) {
+    store().setLoading(null)
+    toast.error(`Couldn’t open ${file.name}`, { description: messageOf(error) })
+    return false
+  }
+}
+
 /** One file opens; several are merged into a single chronological capture. */
-export async function openFiles(files: readonly File[]): Promise<void> {
-  const [first, ...rest] = files
+export function openFiles(files: readonly File[]): void {
+  const [first] = files
   if (!first) return
-  await openFile(first)
-  for (const file of rest) await mergeFile(file)
+  const several = files.length > 1
+  const question = {
+    title: several ? `Open these ${files.length} files?` : `Open ${first.name}?`,
+    confirmLabel: 'Delete and open',
+    alternative: `To keep them, use “Merge another HAR”, or open the ${several ? 'files' : 'file'} in another tab.`,
+  }
+  discardCapture(question, async () => {
+    let opened = false
+    for (const file of files) {
+      if (opened) await mergeFile(file)
+      else opened = await openFile(file)
+    }
+  })
+}
+
+export function openSample(): void {
+  discardCapture({ title: 'Load the sample capture?', confirmLabel: 'Delete and load' }, async () => {
+    const { createSampleLog } = await import('@/har/sample')
+    await open(createSampleLog(), 'sample-shop.har')
+  })
 }
 
 export async function mergeFile(file: File): Promise<void> {
-  if (!store().log) return openFile(file)
   try {
-    const incoming = await parseWithProgress(file)
+    const added = await parseWithProgress(file)
+    // The capture may have been closed while the file was being read.
+    if (!store().log) return await open(added, file.name)
     disconnectStream()
-    const { log, entries, fileName } = store()
-    if (!log) {
-      open(incoming, file.name)
-      await persistSession()
-      return
-    }
-    const merged = mergeLogs([withEntries(log, entries), incoming])
-    store().openCapture({ log: merged, fileName: `${baseName(fileName)} + ${file.name}` })
+    store().mergeCapture({ log: added, fileName: `${baseName(store().fileName)} + ${file.name}` })
     await persistSession()
-    toast.success(`Merged ${pluralize(incoming.entries.length, 'request')} from ${file.name}`)
+    toast.success(`Merged ${pluralize(added.entries.length, 'request')} from ${file.name}`)
   } catch (error) {
     store().setLoading(null)
     toast.error(`Couldn’t merge ${file.name}`, { description: messageOf(error) })
@@ -145,21 +176,24 @@ export async function loadComparison(file: File): Promise<void> {
   }
 }
 
-export async function closeCapture(): Promise<void> {
-  const wasLive = store().source === 'live'
-  disconnectStream()
-  store().closeCapture()
-  if (!wasLive) await session.clearSession()
+export function closeCapture(): void {
+  discardCapture({ title: 'Close this capture?', confirmLabel: 'Delete and close' }, async () => {
+    const wasLive = store().source === 'live'
+    disconnectStream()
+    store().closeCapture()
+    if (!wasLive) await session.clearSession()
+  })
 }
 
 async function restore(): Promise<void> {
   const saved = await session.restoreSession()
   // A file dropped in the meantime wins.
   if (!saved || store().log) return
-  const { log, fileName, ids, state, copied } = saved
-  store().openCapture({ log, fileName, ids, state })
+  store().openCapture(saved)
   applyCriteriaFromHash()
-  if (!copied) return
+  if (!saved.copied) return
+  const { notes, pinnedIds } = store()
+  copied = { notes, pinnedIds }
   store().markSaved([])
   void persistSession()
 }
