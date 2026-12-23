@@ -12,6 +12,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     items: [
       { keys: [MOD, 'K'], label: 'Command palette' },
       { keys: [MOD, 'O'], label: 'Open a HAR file' },
+      { keys: ['O'], label: 'Go to another capture' },
       { keys: [MOD, 'S'], label: 'Save session' },
       { keys: [MOD, 'Z'], label: 'Undo delete' },
       { keys: ['1', '–', '7'], label: 'Switch view' },

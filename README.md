@@ -36,7 +36,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Overview** — for the whole capture or one page: totals, load times page by page, status and content-type breakdowns, a group-by pivot table, caching, compression, protocol and average-timing insights, slowest and largest requests.
 - **Issues** — automated checks for failed requests, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
 - **Initiators** — the “who requested what” tree from `_initiator` data or Referer headers.
-- **Compare** — load a second HAR to see what broke, got fixed, faster, slower, added, removed or called more often, and which endpoints answer with something else. Open any of them to see exactly what, and step through the rest with `J` / `K`.
+- **Compare** — load a second HAR, or pick one of your recent captures, to see what broke, got fixed, faster, slower, added, removed or called more often, and which endpoints answer with something else. Open any of them to see exactly what, and step through the rest with `J` / `K`.
 - **Request diff** — two requests next to each other: status, query, headers, and the request and response body line by line, with the changed words marked. JSON, scripts, styles, markup, forms and GraphQL queries are laid out first, so minified files can be compared too; unchanged parts fold away and say where in the JSON you are. Pictures are shown side by side. Copy any difference as a patch.
 
 **Act**
@@ -45,13 +45,14 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Export** HAR, sanitized HAR (credentials, cookies, secret-looking payloads and query params redacted), CSV, Postman collection, or cookies (Netscape `cookies.txt` / JSON) — for ticked rows or everything visible.
 - **Bulk actions** — tick rows (Shift-click for ranges) for export, diff or delete. Deletes are undoable.
 - **Edit and resend** (`R`) — change the method, URL, query, headers or body of a request and send it, as often as it takes, next to what the original got. Forms and GraphQL queries are edited by field, parameters and headers can be switched off or pasted in bulk, any response can be compared with the original line by line, and the edited request copies as cURL, fetch and so on. What you don't touch is sent exactly as captured. Requests go out from your browser, so the server has to allow other sites (CORS), and nothing is sent until you press Send.
+- **Recent captures** — what you open stays in your browser with its notes, pins, filters and place, even after you close it. Go back to any of it from the start page, the file menu, the command palette or the list of all captures (`O`, then `Enter` for the one before). Each tab shows one capture, and links in the list open another next to it. Captures can be renamed, and deleting one is undoable.
 - **Notes & pins**, **merge** several HAR files into one timeline without losing them or mixing up their pages.
 - **Command palette** (`⌘/Ctrl K`) for every action, plus full keyboard navigation (`?` lists shortcuts).
 
 **Under the hood**
 
 - Parsing, formatting and coloring run in **Web Workers**, with streaming read progress, so huge files never freeze the UI.
-- The session (including deletions) is kept in **IndexedDB**; filters, pins, notes and layout persist across reloads. Every tab has a session of its own; a new tab continues with the last one. Those of the five tabs closed last are kept, and closing a capture deletes its session.
+- Captures (including deletions) are kept in **IndexedDB**, on your device only; filters, pins, notes and layout persist across reloads. A new tab continues where you left off, unless another tab still shows that capture. The 20 captures used last are kept, and all that have notes or pins, until you delete them. When the browser runs out of room, the oldest without notes or pins go first.
 - Light, dark and system themes; works down to phone widths (sidebar and inspector become sheets).
 - Validation flags malformed entries without blocking the load.
 
@@ -103,7 +104,7 @@ src/
   har/              Pure domain logic — parsing, pages, filtering, search, metrics, issues,
     export/         compare, initiators, and exporters (HAR, CSV, Postman, snippets). Unit-tested.
   store/            Zustand slices (capture, filters, selection, UI) + memoized selectors
-  services/         Side effects: worker parsing, IndexedDB session, exports, replay, URL state
+  services/         Side effects: worker parsing, saved captures (IndexedDB), exports, replay, URL state
   workers/          Web Workers that parse HAR files, and format and color code
   hooks/            Small reusable hooks (media queries, theme, element size, file drop)
   lib/              Framework-agnostic helpers (numbers and dates, text comparison, downloads, platform)
@@ -116,6 +117,7 @@ src/
     filters/        Facet sidebar, kinds bar, search field, active-filter chips, saved views
     requests/       Virtualized table, row cells, time histogram, column menu
     pages/          What page headings share across views: fold and group buttons, menus
+    captures/       The list of saved captures, renaming
     inspector/      Request detail panel, tabs and response viewer
     waterfall/ timeline/ overview/ issues/ initiators/ compare/ diff/
     command/ dialogs/ replay/ shortcuts/ entry-actions/ welcome/

@@ -99,6 +99,9 @@ function handleKey(e: KeyboardEvent): boolean {
     case '/':
       focusSearch()
       return true
+    case 'o':
+      s.openDialog({ type: 'captures' })
+      return true
     case 'f':
       s.setSidebarOpen(!s.sidebarOpen)
       return true

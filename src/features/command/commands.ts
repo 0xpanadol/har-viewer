@@ -5,9 +5,11 @@ import {
   Download,
   Eye,
   EyeOff,
+  FileBraces,
   FileStack,
   FileUp,
   FlaskConical,
+  FolderOpen,
   Funnel,
   Layers,
   GitCompareArrows,
@@ -33,14 +35,18 @@ import { GithubIcon, REPO_URL } from '@/components/brand'
 import { toCurl } from '@/har/export/snippets'
 import { FACET_VALUES } from '@/har/facets'
 import { pickFile } from '@/lib/file-picker'
+import { formatAgo } from '@/lib/format'
 import { copyText } from '@/lib/clipboard'
 import { MOD } from '@/lib/platform'
 import {
   closeCapture,
+  compareWithSaved,
+  deleteOpenCapture,
   loadComparison,
   mergeFile,
   openFiles,
   openSample,
+  openSaved,
   persistSession,
 } from '@/services/capture'
 import { copyUrls, deleteEntries, deleteSelection } from '@/services/entry-actions'
@@ -61,6 +67,8 @@ export interface Command {
   id: string
   label: string
   icon?: LucideIcon | typeof GithubIcon
+  /** What tells it from others with the same label. */
+  detail?: string
   shortcut?: readonly string[]
   keywords?: string[]
   run: () => void
@@ -325,9 +333,49 @@ export function buildCommands(state: AppState): CommandGroup[] {
         run: () => void persistSession({ notify: true }),
       },
       { id: 'file-sample', label: 'Load sample capture', icon: FlaskConical, run: openSample },
+      {
+        id: 'file-all',
+        label: 'All captures…',
+        icon: FolderOpen,
+        shortcut: ['O'],
+        keywords: ['recent', 'history', 'switch'],
+        run: () => store().openDialog({ type: 'captures' }),
+      },
       { id: 'file-close', label: 'Close capture', icon: X, run: closeCapture },
+      ...(state.source === 'live'
+        ? []
+        : [{ id: 'file-delete', label: 'Delete capture', icon: Trash, run: deleteOpenCapture }]),
     ],
   })
+
+  const others = state.savedCaptures?.filter((capture) => !capture.isOpen) ?? []
+  const listed = (capture: (typeof others)[number]) => ({
+    icon: FileBraces,
+    detail: capture.isOpenElsewhere ? 'open in another tab' : formatAgo(capture.usedAt),
+    keywords: [capture.host],
+  })
+  groups.push(
+    {
+      heading: 'Open capture',
+      commands: others
+        .filter((capture) => !capture.isOpenElsewhere)
+        .map((capture) => ({
+          ...listed(capture),
+          id: `open-${capture.id}`,
+          label: capture.fileName,
+          run: () => openSaved(capture),
+        })),
+    },
+    {
+      heading: 'Compare',
+      commands: others.map((capture) => ({
+        ...listed(capture),
+        id: `compare-${capture.id}`,
+        label: `Compare with ${capture.fileName}`,
+        run: () => void compareWithSaved(capture),
+      })),
+    },
+  )
 
   groups.push({
     heading: 'Preferences',

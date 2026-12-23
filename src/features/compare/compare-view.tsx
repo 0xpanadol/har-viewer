@@ -3,14 +3,32 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { captureStats, diffCaptures } from '@/har/compare'
 import { pickFile } from '@/lib/file-picker'
-import { loadComparison } from '@/services/capture'
+import { useSavedCaptures } from '@/hooks/use-saved-captures'
+import { compareWithSaved, loadComparison } from '@/services/capture'
 import { useAppStore } from '@/store'
+import { CaptureList } from '../captures/capture-list'
 import { CompareChanges } from './compare-changes'
 import { CompareSummary } from './compare-summary'
+
+const SAVED_SHOWN = 6
 
 async function chooseComparison() {
   const file = await pickFile()
   if (file) await loadComparison(file)
+}
+
+/** What was opened before, which is mostly what the capture is to be compared with. */
+function SavedToCompare() {
+  const others = useSavedCaptures()?.filter((capture) => !capture.isOpen)
+  if (!others?.length) return null
+  return (
+    <section className="mt-4 w-full max-w-lg text-left" aria-label="Recent captures">
+      <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">Or a recent capture</h2>
+      <div className="rounded-xl border bg-panel p-1">
+        <CaptureList captures={others.slice(0, SAVED_SHOWN)} onPick={compareWithSaved} opens={false} />
+      </div>
+    </section>
+  )
 }
 
 export function CompareView() {
@@ -26,11 +44,14 @@ export function CompareView() {
         title="Compare two captures"
         description={`Load a second HAR — e.g. after a deploy or config change — to see what got faster, slower, added or removed compared to ${fileName}.`}
         action={
-          <Button variant="primary" size="sm" onClick={chooseComparison}>
-            <FileUp /> Choose HAR file
-          </Button>
+          <>
+            <Button variant="primary" size="sm" onClick={chooseComparison}>
+              <FileUp /> Choose HAR file
+            </Button>
+            <SavedToCompare />
+          </>
         }
-        className="h-full"
+        className="min-h-full"
       />
     )
   }

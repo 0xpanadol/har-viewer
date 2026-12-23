@@ -44,6 +44,38 @@ export function formatTimestamp(iso: string | number | undefined): string {
   return Number.isNaN(date.getTime()) ? String(iso) : timeFormat.format(date)
 }
 
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const dateFormat = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+
+/** For telling things apart: with the time of day this year, and only the date before that. */
+export function formatMoment(time: number, now = Date.now()): string {
+  const isThisYear = new Date(time).getFullYear() === new Date(now).getFullYear()
+  return (isThisYear ? dayFormat : dateFormat).format(time)
+}
+
+const agoFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+const AGO_UNITS = [
+  ['minute', 60_000, 60],
+  ['hour', 3_600_000, 24],
+  ['day', 86_400_000, 7],
+  ['week', 604_800_000, 5],
+  ['month', 2_629_800_000, 12],
+  ['year', 31_557_600_000, Infinity],
+] as const
+
+/** "just now", "5 minutes ago", "yesterday" */
+export function formatAgo(time: number, now = Date.now()): string {
+  const passed = Math.max(0, now - time)
+  if (passed < 60_000) return 'just now'
+  const [unit, length] = AGO_UNITS.find(([, length, most]) => passed / length < most)!
+  return agoFormat.format(-Math.floor(passed / length), unit)
+}
+
 export const pluralize = (count: number, singular: string, plural = `${singular}s`) =>
   `${formatNumber(count)} ${count === 1 ? singular : plural}`
 

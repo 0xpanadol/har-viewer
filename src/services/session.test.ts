@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { harEntry } from '@/har/test-utils'
+import { nextTurn, settle } from './test-utils'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
+/** Files have a character for each of their requests. */
+vi.mock('./parser', () => ({
+  parseHarFile: async (file: File) => ({ entries: Array.from({ length: file.size }, () => harEntry()) }),
+}))
 vi.mock('idb-keyval', () => ({
   createStore: vi.fn(),
   get: async (id: string) => browser.captures.get(id),
@@ -35,15 +41,16 @@ let browser: { captures: Map<string, unknown>; storage: FakeStorage; locks: Set<
 
 function locksOfTab(mine: Set<string>) {
   const request = async (name: string, options: LockOptions, callback: (lock: object | null) => unknown) => {
-    const deadline = options.signal && new Promise((resolve) => (options.signal!.onabort = resolve))
-    if (browser.locks.has(name)) {
+    while (browser.locks.has(name)) {
       if (options.ifAvailable) return callback(null)
-      await deadline
-      throw new DOMException('', 'TimeoutError')
+      if (options.signal?.aborted) throw new DOMException('', 'TimeoutError')
+      await nextTurn()
     }
     browser.locks.add(name)
     mine.add(name)
-    return callback({ name })
+    await callback({ name })
+    browser.locks.delete(name)
+    mine.delete(name)
   }
   const query = async () => ({ held: [...browser.locks].map((name) => ({ name })) })
   return { request, query }
@@ -53,7 +60,8 @@ function locksOfTab(mine: Set<string>) {
 async function openTab({
   sessionStorage = new FakeStorage(),
   supportsLocks = true,
-}: { sessionStorage?: FakeStorage; supportsLocks?: boolean } = {}) {
+  hash = '',
+}: { sessionStorage?: FakeStorage; supportsLocks?: boolean; hash?: string } = {}) {
   vi.resetModules()
   const mine = new Set<string>()
   const focus = () => {
@@ -61,9 +69,11 @@ async function openTab({
     vi.stubGlobal('navigator', supportsLocks ? { locks: locksOfTab(mine) } : {})
   }
   focus()
+  window.location.hash = hash
   const { useAppStore } = await import('@/store')
   const { trackSessionState } = await import('./session')
   const capture = await import('./capture')
+  const library = await import('./library')
   trackSessionState()
   await capture.restoreSession()
   await settle()
@@ -76,10 +86,18 @@ async function openTab({
     focus,
     fileName: () => store().fileName,
     notes: () => Object.values(store().notes).map((note) => note.text),
+    saved: () => store().savedCaptures!.map((c) => c.fileName),
+    /** What is saved with a name, which has to be there. */
+    find: (fileName: string) => store().savedCaptures!.find((c) => c.fileName === fileName)!,
     async open(fileName: string, requests = 2) {
       focus()
-      store().openCapture({ log: { entries: Array.from({ length: requests }, () => harEntry()) }, fileName })
-      await capture.persistSession()
+      capture.openFiles([new File(['x'.repeat(requests)], fileName, { lastModified: 1 })])
+      await settle()
+    },
+    /** Does something with the capture or the saved ones, and waits for it. */
+    async act(action: (services: typeof capture & typeof library) => unknown) {
+      focus()
+      action({ ...capture, ...library })
       await settle()
     },
     async closeCapture() {
@@ -104,20 +122,22 @@ async function openTab({
   }
 }
 
-/** Lets work that nothing waits for, such as removing old sessions, finish. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
-
 beforeEach(() => {
   browser = { captures: new Map(), storage: new FakeStorage(), locks: new Set(), room: Infinity }
+  vi.clearAllMocks()
   vi.stubGlobal('localStorage', browser.storage)
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => void nextTurn().then(callback))
   vi.stubGlobal('window', {
     location: { pathname: '/', search: '', hash: '' },
-    history: { replaceState: vi.fn() },
+    history: {
+      replaceState: (_state: unknown, _title: string, url: string) =>
+        (window.location.hash = new URL(url, 'https://x.com').hash),
+    },
   })
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
     const controller = new AbortController()
-    setTimeout(() => controller.abort(), 5)
+    void nextTurn().then(() => controller.abort())
     return controller.signal
   })
   // Sessions are ordered by when they were last used.
@@ -176,55 +196,37 @@ describe('sessions', () => {
     expect(browser.captures.size).toBe(2)
   })
 
-  it.each([
-    ['a new tab', () => openTab()],
-    ['a duplicated tab', (tab: Awaited<ReturnType<typeof openTab>>) => tab.duplicate()],
-  ])('gives %s a copy of a session that is open elsewhere', async (_, openAnother) => {
-    const first = await openTab()
-    await first.open('a.har')
-    first.store().setNote(0, 'original')
-    const second = await openAnother(first)
-    expect([second.fileName(), second.notes()]).toEqual(['a.har', ['original']])
-
-    second.store().setNote(0, 'changed in the copy')
-    const reloaded = await first.reload()
-    expect([reloaded.fileName(), reloaded.notes()]).toEqual(['a.har', ['original']])
-  })
-
-  it('gives up an untouched copy without asking, but not one with changed notes', async () => {
-    const first = await openTab()
-    await first.open('a.har')
-    first.store().setNote(0, 'original')
-    const untouched = await openTab()
-    await untouched.closeCapture()
-    expect(untouched.store().log).toBeNull()
-
-    const changed = await first.duplicate()
-    changed.store().setNote(1, 'another')
-    await changed.closeCapture()
-    expect(changed.store().dialog.type).toBe('discard')
-    expect(changed.fileName()).toBe('a.har')
-  })
-
-  it('saves the copy, so it survives a reload of its own', async () => {
+  it('leaves a new tab empty while the last session is still open, and lists it', async () => {
     const first = await openTab()
     await first.open('a.har')
     const second = await openTab()
-    second.store().setNote(1, 'in the copy')
-    first.focus()
-    await first.closeCapture()
-    second.focus()
-    expect((await second.reload()).notes()).toEqual(['in the copy'])
+    expect(second.store().log).toBeNull()
+    expect(second.find('a.har')).toMatchObject({ requests: 2, isOpen: false, isOpenElsewhere: true })
   })
 
-  it('stays empty on reload once the capture is closed, whatever other tabs have open', async () => {
-    const other = await openTab()
-    await other.open('other.har')
+  it('gives a duplicated tab a copy, which is saved as one', async () => {
+    const first = await openTab()
+    await first.open('a.har')
+    first.store().setNote(0, 'original')
+    const second = await first.duplicate()
+    expect([second.fileName(), second.notes()]).toEqual(['a.har', ['original']])
+
+    second.store().setNote(0, 'changed in the copy')
+    first.focus()
+    expect((await first.reload()).notes()).toEqual(['original'])
+    second.focus()
+    expect((await second.reload()).notes()).toEqual(['changed in the copy'])
+  })
+
+  it('stays empty on reload once the capture is closed, and so does a new tab', async () => {
     const tab = await openTab()
     await tab.open('a.har')
     await tab.closeCapture()
     expect((await tab.reload()).store().log).toBeNull()
-    expect(browser.captures.size).toBe(1)
+    tab.close()
+    const another = await openTab()
+    expect(another.store().log).toBeNull()
+    expect(another.saved()).toEqual(['a.har'])
   })
 
   it('takes over the session saved before every tab had its own', async () => {
@@ -249,50 +251,169 @@ describe('sessions', () => {
     expect(browser.captures.size).toBe(1)
   })
 
-  it('keeps only the latest sessions of closed tabs, and those of every open tab', async () => {
-    const oldest = await openTab()
-    await oldest.open('oldest.har')
-    const tabs = []
-    for (let i = 0; i < 8; i++) {
-      const tab = await openTab()
-      await tab.open(`${i}.har`)
-      tabs.push(tab)
-    }
-    tabs.forEach((tab) => tab.close())
-    await oldest.save()
-    const names = [...browser.captures.values()].map((value) => (value as { fileName: string }).fileName)
-    expect(names.toSorted()).toEqual(['3.har', '4.har', '5.har', '6.har', '7.har', 'oldest.har'])
-    expect(Object.keys(browser.storage).filter((key) => key.startsWith('har-viewer:session:'))).toHaveLength(
-      6,
-    )
+  it('keeps the latest 20, those with notes or pins, and those that are open', async () => {
+    const other = await openTab()
+    await other.open('open.har')
+    const tab = await openTab()
+    await tab.open('noted.har')
+    tab.store().setNote(0, 'mine')
+    for (let i = 1; i <= 23; i++) await tab.open(`${i}.har`)
+    const latest = Array.from({ length: 21 }, (_, i) => `${23 - i}.har`)
+    expect(tab.saved()).toEqual([...latest, 'noted.har', 'open.har'])
+    const records = Object.keys(browser.storage).filter((key) => key.startsWith('har-viewer:session:'))
+    expect(records).toHaveLength(browser.captures.size)
   })
 
-  it('makes room for a new capture by removing the sessions of closed tabs', async () => {
-    const closed = await openTab()
-    await closed.open('closed.har')
+  it('makes room by removing the oldest, but never what has notes or is open', async () => {
     const other = await openTab()
     await other.open('other.har')
     const tab = await openTab()
-    closed.close()
-    await tab.closeCapture()
-    browser.room = 2
+    for (const name of ['noted.har', 'old.har', 'older.har', 'last.har']) await tab.open(name)
+    await tab.act(({ openSaved }) => openSaved(tab.find('noted.har')))
+    tab.store().setNote(0, 'mine')
+    browser.room = 5
     await tab.open('new.har')
+    expect(tab.saved()).toEqual(['new.har', 'noted.har', 'last.har', 'older.har', 'other.har'])
     expect(tab.store().savedEntries).toBe(tab.store().entries)
-    expect((await other.reload()).fileName()).toBe('other.har')
 
-    const last = await openTab()
-    await last.open('too-much.har')
-    expect(last.store().savedEntries).toEqual([])
+    browser.room = 2
+    await tab.open('newest.har')
+    expect(tab.saved()).toEqual(['noted.har', 'other.har'])
+    expect(tab.store().savedEntries).toEqual([])
+    expect(toast.error).toHaveBeenCalledOnce()
   })
 
-  it('works without locks: a reload keeps its session and a new tab gets a copy', async () => {
+  it('works without locks: a reload keeps its session and a new tab can open any', async () => {
     const first = await openTab({ supportsLocks: false })
     await first.open('a.har')
     const second = await openTab({ supportsLocks: false })
+    expect(second.store().log).toBeNull()
+    await second.act(({ openSaved }) => openSaved(second.find('a.har')))
     expect(second.fileName()).toBe('a.har')
     await second.open('b.har')
+    first.focus()
     expect((await first.reload()).fileName()).toBe('a.har')
+    second.focus()
     expect((await second.reload()).fileName()).toBe('b.har')
+  })
+})
+
+describe('saved captures', () => {
+  it('are what was opened before, and go on where the user left them', async () => {
+    const tab = await openTab()
+    await tab.open('a.har', 3)
+    tab.store().setNote(2, 'slow')
+    tab.store().setQuery('api')
+    tab.store().removeEntries([0], null)
+    await tab.open('b.har', 1)
+    expect(tab.store()).toMatchObject({ fileName: 'b.har', query: '', notes: {} })
+    expect(tab.saved()).toEqual(['b.har', 'a.har'])
+    expect(tab.find('a.har')).toMatchObject({ requests: 2, host: 'example.com', notes: 1, pins: 0 })
+
+    await tab.act(({ openSaved }) => openSaved(tab.find('a.har')))
+    expect(tab.store()).toMatchObject({ fileName: 'a.har', query: 'api', loading: null })
+    expect(tab.store().entries.map((e) => e.id)).toEqual([1, 2])
+    expect(tab.notes()).toEqual(['slow'])
+    expect(tab.saved()).toEqual(['a.har', 'b.har'])
+    expect((await tab.reload()).fileName()).toBe('a.har')
+  })
+
+  it('can be opened in a tab of their own by a link', async () => {
+    const tab = await openTab()
+    await tab.open('a.har')
+    await tab.open('b.har')
+    const second = await openTab({ hash: `#capture=${tab.find('a.har').id}` })
+    expect(second.fileName()).toBe('a.har')
+    expect(window.location.hash).toBe('')
+    expect(second.store().query).toBe('')
+
+    await openTab({ hash: '#capture=gone' })
+    expect(toast.error).toHaveBeenCalledOnce()
+  })
+
+  it('stay with the tab that has them open', async () => {
+    const first = await openTab()
+    await first.open('a.har')
+    const second = await openTab()
+    await second.open('b.har')
+    await second.act(({ openSaved }) => openSaved(second.find('a.har')))
+    await settle()
+    expect(toast.error).toHaveBeenCalledOnce()
+    expect(second.store()).toMatchObject({ fileName: 'b.har', loading: null })
+  })
+
+  it('can be deleted, which can be undone', async () => {
+    const tab = await openTab()
+    await tab.open('a.har')
+    tab.store().setNote(0, 'mine')
+    await tab.open('b.har')
+    const [a, b] = [tab.find('a.har'), tab.find('b.har')]
+    await tab.act(({ deleteCaptures }) => deleteCaptures([a]))
+    expect(tab.saved()).toEqual(['b.har'])
+    const undo = () => toast.mock.lastCall![1] as { action: { onClick: () => void }; onAutoClose: () => void }
+    await tab.act(() => undo().action.onClick())
+    expect(tab.saved()).toEqual(['b.har', 'a.har'])
+
+    await tab.act(({ deleteOpenCapture }) => deleteOpenCapture())
+    expect(tab.store().log).toBeNull()
+    expect(tab.saved()).toEqual(['a.har'])
+    await tab.act(() => undo().action.onClick())
+    expect(tab.fileName()).toBe('b.har')
+
+    await tab.act(({ deleteCaptures }) => deleteCaptures([a]))
+    await tab.act(() => undo().onAutoClose())
+    expect([...browser.captures.keys()]).toEqual([b.id])
+  })
+
+  it('can be renamed, whether they are open or not', async () => {
+    const tab = await openTab()
+    await tab.open('a.har')
+    await tab.open('b.har')
+    await tab.act(({ renameCapture }) => renameCapture(tab.find('a.har'), 'before'))
+    await tab.act(({ renameCapture }) => renameCapture(tab.find('b.har'), 'after'))
+    expect(tab.saved()).toEqual(['after', 'before'])
+    const reloaded = await tab.reload()
+    expect(reloaded.fileName()).toBe('after')
+    await reloaded.act(({ openSaved }) => openSaved(reloaded.find('before')))
+    expect(reloaded.fileName()).toBe('before')
+  })
+
+  it('are replaced when the same file is opened again, unless they have notes or pins', async () => {
+    const tab = await openTab()
+    await tab.open('a.har')
+    await tab.open('a.har', 3)
+    expect(tab.saved()).toEqual(['a.har', 'a.har'])
+    await tab.open('a.har', 3)
+    expect(tab.store().savedCaptures!.map((c) => c.requests)).toEqual([3, 2])
+    expect(toast).not.toHaveBeenCalled()
+
+    tab.store().togglePinned(1)
+    await tab.open('a.har', 3)
+    expect(tab.store().savedCaptures!.map((c) => c.pins)).toEqual([0, 1, 0])
+    expect(toast.mock.lastCall![1]).toMatchObject({ description: 'That one has your 1 pin.' })
+  })
+
+  it('include those from before they were listed', async () => {
+    const log = { entries: [harEntry({ url: 'https://old.com/' }), harEntry()] }
+    browser.captures.set('old', { fileName: 'old.har', log, ids: [0, 1], savedAt: 1 })
+    browser.storage.setItem(
+      'har-viewer:session:old',
+      JSON.stringify({ usedAt: 1, state: { pinnedIds: [1] } }),
+    )
+    const other = await openTab()
+    await other.open('a.har')
+    expect(other.saved()).toEqual(['a.har', 'old.har'])
+    expect(other.find('old.har')).toMatchObject({ requests: 2, notes: 0, pins: 1, files: [] })
+  })
+
+  it('are not touched by a live capture, even when a file is merged into that', async () => {
+    const tab = await openTab()
+    await tab.open('a.har')
+    tab.store().openLive({ label: 'proxy' })
+    await tab.act(({ mergeFile }) => mergeFile(new File(['x'], 'b.har')))
+    await tab.act(({ refreshCaptures }) => refreshCaptures())
+    expect(tab.saved()).toEqual(['proxy + b.har', 'a.har'])
+    expect(tab.find('a.har').requests).toBe(2)
   })
 })
 

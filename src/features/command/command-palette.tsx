@@ -11,6 +11,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Kbd, KbdCombo } from '@/components/ui/kbd'
 import type { Entry } from '@/har/types'
+import { useSavedCaptures } from '@/hooks/use-saved-captures'
 import { useAppStore } from '@/store'
 import { buildCommands } from './commands'
 
@@ -35,6 +36,7 @@ function findRequests(entries: readonly Entry[], search: string): Entry[] {
 }
 
 function PaletteBody() {
+  useSavedCaptures()
   const state = useAppStore()
   const [search, setSearch] = useState('')
   const groups = buildCommands(state)
@@ -59,12 +61,16 @@ function PaletteBody() {
             {group.commands.map((command) => (
               <CommandItem
                 key={command.id}
-                value={`${group.heading} ${command.label}`}
+                // Two of the same value would be taken for one.
+                value={`${group.heading} ${command.label} ${command.id}`}
                 keywords={command.keywords}
                 onSelect={() => run(command.run)}
               >
                 {command.icon && <command.icon />}
                 <span className="truncate">{command.label}</span>
+                {command.detail && (
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">{command.detail}</span>
+                )}
                 {command.shortcut && <KbdCombo keys={command.shortcut} className="ml-auto" />}
               </CommandItem>
             ))}

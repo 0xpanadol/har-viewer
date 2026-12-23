@@ -6,6 +6,7 @@ import { MOD } from '@/lib/platform'
 import { openSample } from '@/services/capture'
 import { connectStream, streamConfig } from '@/services/stream'
 import { openFromPicker } from '../command/commands'
+import { RecentCaptures } from '../captures/recent-captures'
 import { ThemeMenu } from '../shell/theme-menu'
 import { CaptureGuide } from './capture-guide'
 
@@ -92,6 +93,8 @@ export function WelcomeScreen() {
             <FlaskConical /> Explore a sample capture
           </Button>
         </div>
+
+        <RecentCaptures className="mt-10" />
 
         <ul className="mt-14 grid w-full gap-x-8 gap-y-6 sm:grid-cols-2">
           {FEATURES.map((f) => (

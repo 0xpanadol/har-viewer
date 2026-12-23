@@ -5,6 +5,7 @@ import { harEntry } from '@/har/test-utils'
 import type { HarEntry } from '@/har/types'
 import { createCaptureSlice } from './capture-slice'
 import { createFilterSlice } from './filter-slice'
+import { createLibrarySlice } from './library-slice'
 import { createSelectionSlice } from './selection-slice'
 import { selectIsDirty, selectValidation } from './selectors'
 import type { AppState } from './types'
@@ -29,6 +30,7 @@ function createTestStore() {
       (...a) => ({
         ...createCaptureSlice(...a),
         ...createFilterSlice(...a),
+        ...createLibrarySlice(...a),
         ...createSelectionSlice(...a),
         ...createUiSlice(...a),
       }),

@@ -1,3 +1,4 @@
+import type { CaptureInfo } from '@/har/capture-info'
 import { CRITERIA_KEYS } from '@/har/filter'
 import { pick } from '@/lib/pick'
 import { tryStorage } from '@/lib/web-storage'
@@ -27,33 +28,42 @@ export const sameSessionState = (a: AppState, b: AppState): boolean =>
 
 /*
  * Kept in localStorage next to the capture in IndexedDB (see services/session), because it is small
- * and has to be written at once: a note must survive a reload that follows right after it.
+ * and has to be written at once: a note must survive a reload that follows right after it. It also
+ * makes it possible to list the captures without loading them.
  */
 
 const PREFIX = 'har-viewer:session:'
 
-interface StoredState {
+export interface SessionRecord {
   usedAt: number
   state: Partial<SessionState>
+  /** Missing for sessions that were saved before captures were listed. */
+  info?: CaptureInfo
+  /** Whether the user went on from it to another capture, or closed it. */
+  isLeft?: boolean
+  /** Set while deleting it can still be undone. */
+  deletedAt?: number
 }
 
-export function readSessionState(id: string): StoredState {
+export function readRecord(id: string): SessionRecord {
   const stored = tryStorage(
-    () => JSON.parse(localStorage.getItem(PREFIX + id) ?? 'null') as StoredState | null,
+    () => JSON.parse(localStorage.getItem(PREFIX + id) ?? 'null') as SessionRecord | null,
   )
   return stored ?? { usedAt: 0, state: {} }
 }
 
-export function writeSessionState(id: string, state: Partial<SessionState>): void {
-  const stored: StoredState = { usedAt: Date.now(), state }
-  tryStorage(() => localStorage.setItem(PREFIX + id, JSON.stringify(stored)))
+export function writeRecord(id: string, record: SessionRecord): void {
+  tryStorage(() => localStorage.setItem(PREFIX + id, JSON.stringify(record)))
 }
 
-export function deleteSessionState(id: string): void {
+export const changeRecord = (id: string, changes: Partial<SessionRecord>) =>
+  writeRecord(id, { ...readRecord(id), ...changes })
+
+export function removeRecord(id: string): void {
   tryStorage(() => localStorage.removeItem(PREFIX + id))
 }
 
-export function sessionStateIds(): string[] {
+export function recordIds(): string[] {
   const keys = tryStorage(() => Object.keys(localStorage)) ?? []
   return keys.filter((key) => key.startsWith(PREFIX)).map((key) => key.slice(PREFIX.length))
 }

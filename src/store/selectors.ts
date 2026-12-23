@@ -1,4 +1,5 @@
 import { useShallow } from 'zustand/react/shallow'
+import { mainHost, type CaptureInfo } from '@/har/capture-info'
 import { computeFacets, countValues } from '@/har/facets'
 import {
   applyTimeWindow,
@@ -113,6 +114,17 @@ const annotations = memoizeOne(
 
 /** How many notes and pins there are, leaving out those on deleted requests. */
 export const selectAnnotations = (s: AppState) => annotations(selectEntryMap(s), s.notes, s.pinnedIds)
+
+const host = memoizeOne(mainHost)
+/** What the open capture is listed with once it is saved. */
+export const selectCaptureInfo = (s: AppState): CaptureInfo => ({
+  fileName: s.fileName,
+  files: s.files,
+  requests: s.entries.length,
+  host: host(s.entries),
+  startedAt: s.range.start,
+  ...selectAnnotations(s),
+})
 
 const duplicates = memoizeOne((entries: Entry[]) => {
   const seen = new Set<string>()

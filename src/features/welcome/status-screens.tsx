@@ -40,7 +40,7 @@ export function LoadingScreen({
   )
 }
 
-export function DropOverlay({ visible, replacing }: { visible: boolean; replacing: boolean }) {
+export function DropOverlay({ visible, hasCapture }: { visible: boolean; hasCapture: boolean }) {
   if (!visible) return null
   return (
     <div className="pointer-events-none fixed inset-0 z-[60] grid animate-in place-items-center bg-background/70 p-6 backdrop-blur-sm fade-in-0">
@@ -48,8 +48,8 @@ export function DropOverlay({ visible, replacing }: { visible: boolean; replacin
         <FileDown className="size-7 text-primary" />
         <p className="text-sm font-semibold">Drop to open</p>
         <p className="text-xs text-muted-foreground">
-          {replacing
-            ? 'Replaces the current capture. Drop several files to merge them.'
+          {hasCapture
+            ? 'What is open now stays in your recent captures. Drop several files to merge them.'
             : 'Drop several files to merge them into one capture.'}
         </p>
       </div>

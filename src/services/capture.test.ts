@@ -1,14 +1,13 @@
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-// Loaded up front, because the service only does when it is needed.
-import '@/har/sample'
 import { harEntry } from '@/har/test-utils'
 import type { HarLog } from '@/har/types'
 import { useAppStore } from '@/store'
 import { selectIsDirty } from '@/store/selectors'
-import { closeCapture, mergeFile, openFiles, openSample, persistSession } from './capture'
+import { closeCapture, mergeFile, openFiles, persistSession } from './capture'
 import { parseHarFile } from './parser'
-import { clearSession, writeSession } from './session'
+import { writeSession } from './session'
+import { settle } from './test-utils'
 
 vi.hoisted(() => {
   // The app store binds to localStorage on import; Node has no usable one.
@@ -18,7 +17,7 @@ vi.hoisted(() => {
     setItem: (key: string, value: string) => void items.set(key, value),
     removeItem: (key: string) => void items.delete(key),
   })
-  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0))
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => queueMicrotask(callback))
   const location = { pathname: '/', search: '', hash: '' }
   const replaceState = (_state: unknown, _title: string, url: string) => {
     location.hash = new URL(url, 'https://x.com').hash
@@ -29,7 +28,7 @@ vi.hoisted(() => {
 vi.mock(import('./session'), async (original) => ({
   ...(await original()),
   writeSession: vi.fn(),
-  clearSession: vi.fn(),
+  savedCaptures: async () => [],
 }))
 vi.mock('./parser', () => ({ parseHarFile: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -80,17 +79,6 @@ describe('persistSession', () => {
     expect(store().savedEntries).toBeNull()
   })
 
-  it('replaces the previous capture, but keeps its own last save while saving again', async () => {
-    await persistSession()
-    expect(clearSession).toHaveBeenCalledOnce()
-    expect(vi.mocked(clearSession).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(writeSession).mock.invocationCallOrder[0]!,
-    )
-    store().removeEntries([0], null)
-    await persistSession()
-    expect(clearSession).toHaveBeenCalledOnce()
-  })
-
   it('reports a failed save and leaves the changes unsaved until a retry works', async () => {
     await persistSession()
     store().removeEntries([0], null)
@@ -131,10 +119,6 @@ const harFile = (name: string, ...starts: number[]) => {
   return new File([], name)
 }
 const files = new Map<string, HarLog>()
-/** Counts turns of the event loop rather than time, which a busy computer runs out of. */
-async function settle() {
-  for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setTimeout(resolve, 0))
-}
 
 describe('with notes and pins', () => {
   beforeEach(() => {
@@ -190,20 +174,19 @@ describe('with notes and pins', () => {
     expect(store()).toMatchObject({ notes: {}, pinnedIds: [] })
   })
 
-  it('keeps the last save of the capture when the merged one does not fit', async () => {
+  it('leaves a merged capture that does not fit unsaved', async () => {
     await persistSession()
-    vi.mocked(clearSession).mockClear()
     vi.mocked(writeSession).mockRejectedValueOnce(new DOMException('', 'QuotaExceededError'))
     await mergeFile(harFile('second.har', 400))
-    expect(clearSession).not.toHaveBeenCalled()
     expect(isDirty()).toBe(true)
   })
 
   it.each([
     ['opening a file', () => openFiles([harFile('second.har', 0)]), 'second.har'],
-    ['loading the sample', openSample, 'sample-shop.har'],
     ['closing the capture', closeCapture, ''],
-  ])('asks before %s deletes them', async (_, act, next) => {
+  ])('asks before %s loses them, when the capture could not be saved', async (_, act, next) => {
+    vi.mocked(writeSession).mockRejectedValueOnce(null)
+    await persistSession()
     store().setNote(1, 'slow')
     act()
     await settle()
@@ -214,13 +197,29 @@ describe('with notes and pins', () => {
     expect(store()).toMatchObject({ fileName: next, notes: {} })
   })
 
-  it('does not ask without any, or when only deleted requests had them', async () => {
+  it('asks before closing a live capture that has some, which is never saved', async () => {
+    store().openLive({ label: 'proxy' })
+    store().snapshotLive([{ id: 0, entry: harEntry() }])
+    store().setNote(0, 'slow')
+    closeCapture()
+    await settle()
+    expect(dialog()?.title).toBe('Close this capture?')
+  })
+
+  it('does not ask when they are saved, or when only deleted requests had them', async () => {
     store().setNote(1, 'slow')
-    store().removeEntries([1], null)
-    openFiles([harFile('second.har', 0)])
+    openFiles([harFile('second.har', 0, 10)])
     await settle()
     expect(dialog()).toBeNull()
     expect(store().fileName).toBe('second.har')
+
+    vi.mocked(writeSession).mockRejectedValueOnce(null)
+    await persistSession()
+    store().setNote(1, 'slow')
+    store().removeEntries([1], null)
+    closeCapture()
+    await settle()
+    expect(store().log).toBeNull()
   })
 
   it('applies the filters of a shared link to the first capture, but not to one opened after closing it', async () => {

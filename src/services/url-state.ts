@@ -98,6 +98,18 @@ export function decodeCriteria(hash: string): Partial<FilterCriteria> | null {
   }
 }
 
+const CAPTURE_PARAM = 'capture'
+
+/** A link that opens a saved capture in a tab of its own. It only works in the same browser. */
+export const captureLink = (id: string) => `#${CAPTURE_PARAM}=${id}`
+
+/** The saved capture that this page was opened for, which it only is once. */
+export function takeCaptureFromHash(): string | null {
+  const id = new URLSearchParams(window.location.hash.slice(1)).get(CAPTURE_PARAM)
+  if (id) clearHash()
+  return id
+}
+
 export function writeCriteriaToHash(criteria: FilterCriteria): void {
   const { pathname, search } = window.location
   const encoded = encodeCriteria(criteria)

@@ -3,8 +3,9 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import { pick } from '@/lib/pick'
 import { createCaptureSlice } from './capture-slice'
 import { createFilterSlice } from './filter-slice'
+import { createLibrarySlice } from './library-slice'
 import { createSelectionSlice } from './selection-slice'
-import { pickSessionState, writeSessionState } from './session-state'
+import { pickSessionState, writeRecord } from './session-state'
 import type { AppState } from './types'
 import { createUiSlice, DEFAULT_COLUMNS } from './ui-slice'
 
@@ -51,6 +52,7 @@ export const useAppStore = create<AppState>()(
     (...a) => ({
       ...createCaptureSlice(...a),
       ...createFilterSlice(...a),
+      ...createLibrarySlice(...a),
       ...createSelectionSlice(...a),
       ...createUiSlice(...a),
     }),
@@ -61,7 +63,8 @@ export const useAppStore = create<AppState>()(
       partialize: (state): Preferences => pick(state, PREFERENCE_KEYS),
       migrate: (stored, version) => {
         const previous = stored as AppState
-        if (version === 2) writeSessionState(FIRST_SESSION, pickSessionState(previous))
+        if (version === 2)
+          writeRecord(FIRST_SESSION, { usedAt: Date.now(), state: pickSessionState(previous) })
         return pick(previous, PREFERENCE_KEYS)
       },
       merge: (stored, current) => {

@@ -1,14 +1,17 @@
 import { toast } from 'sonner'
+import { sameFiles, type SourceFile } from '@/har/capture-info'
 import { toEntries, withEntries } from '@/har/parse'
 import type { HarLog } from '@/har/types'
 import { baseName } from '@/lib/download'
 import { formatBytes, pluralize } from '@/lib/format'
-import { useAppStore, type AppState } from '@/store'
-import { selectAnnotations } from '@/store/selectors'
-import { disconnectStream } from './stream'
+import { useAppStore } from '@/store'
+import type { SavedCapture } from '@/store/library-slice'
+import { selectAnnotations, selectIsDirty } from '@/store/selectors'
+import { annotationsText, deleteCaptures, refreshCaptures, removeCaptures } from './library'
 import { parseHarFile } from './parser'
 import * as session from './session'
-import { applyCriteriaFromHash, clearHash } from './url-state'
+import { disconnectStream } from './stream'
+import { applyCriteriaFromHash, clearHash, takeCaptureFromHash } from './url-state'
 
 const store = () => useAppStore.getState()
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
@@ -39,23 +42,22 @@ async function parseWithProgress(file: File): Promise<HarLog> {
 function reportFailedSave(error: unknown): void {
   // Nothing of this capture is stored yet, so all of it counts as unsaved.
   if (store().savedEntries === null) store().markSaved([])
-  const reason = session.isQuotaError(error)
-    ? 'This site is out of browser storage.'
-    : 'The browser refused to store it.'
+  const isFull = session.isQuotaError(error)
+  const reason = isFull ? 'This site is out of browser storage.' : 'The browser refused to store it.'
   toast.error('Couldn’t save the session', {
     id: SAVE_TOAST_ID,
     description: `${reason} Anything unsaved is lost on reload.`,
+    action: isFull
+      ? { label: 'Make room', onClick: () => store().openDialog({ type: 'captures' }) }
+      : undefined,
     duration: 8000,
   })
 }
 
 /** Commits the current capture (including deletions) so a reload restores it. */
 export async function persistSession({ notify = false } = {}): Promise<void> {
-  const { log, entries, fileName, source, savedEntries } = store()
+  const { log, entries, fileName, source } = store()
   if (!log || source === 'live') return
-  // First save of this capture: drop the previous one, or a failed write would restore it on reload.
-  // Both run in the order they are asked for, so there is no need to wait.
-  if (savedEntries === null) void session.clearSession()
   try {
     await session.writeSession({
       fileName,
@@ -67,6 +69,9 @@ export async function persistSession({ notify = false } = {}): Promise<void> {
     console.warn('Could not persist session to IndexedDB', error)
     if (store().log === log) reportFailedSave(error)
     return
+  } finally {
+    // Others may have made room for it.
+    void refreshCaptures()
   }
   // Another capture may have been opened while this one was being written.
   if (store().log !== log) return
@@ -82,41 +87,69 @@ export async function persistSession({ notify = false } = {}): Promise<void> {
 
 /* ─── Opening, merging and closing ─── */
 
-/** The notes and pins of a session copied from another tab, which still has them. */
-let copied: Pick<AppState, 'notes' | 'pinnedIds'> | null = null
-
-function wouldLoseAnnotations(): boolean {
-  const { notes, pinnedIds } = store()
-  if (notes === copied?.notes && pinnedIds === copied.pinnedIds) return false
-  const count = selectAnnotations(store())
-  return count.notes + count.pins > 0
+/** Whether the open capture can be opened again later. A live one can't, nor one that isn't saved. */
+function isKept(): boolean {
+  const { source, savedEntries } = store()
+  return source === 'file' && savedEntries?.length !== 0
 }
 
-/** Replaces or closes the capture, asking first when that would delete the user's notes or pins. */
+/** Replaces or closes the capture, asking first when that would lose the user's notes or pins. */
 function discardCapture(
   question: { title: string; confirmLabel: string; alternative?: string },
   discard: () => Promise<unknown>,
 ): void {
-  if (wouldLoseAnnotations()) {
+  const { notes, pins } = selectAnnotations(store())
+  if (notes + pins > 0 && !isKept()) {
     store().openDialog({ type: 'discard', ...question, onConfirm: () => void discard() })
   } else {
     void discard()
   }
 }
 
-/** First capture of the visit keeps filters from a shared link; later opens start clean. */
-async function open(log: HarLog, fileName: string): Promise<void> {
+/** What was deleted from the open capture stays deleted once it is no longer open. */
+function saveDeletions(): void {
+  if (selectIsDirty(store())) void persistSession()
+}
+
+function leaveCapture(): void {
+  saveDeletions()
   disconnectStream()
+  session.leaveSession()
+}
+
+const describeFile = ({ name, size, lastModified }: File): SourceFile => ({ name, size, lastModified })
+
+/** First capture of the visit keeps filters from a shared link; later opens start clean. */
+async function open(log: HarLog, file: SourceFile): Promise<void> {
   const firstCapture = store().log === null
-  store().openCapture({ log, fileName })
+  leaveCapture()
+  store().openCapture({ log, fileName: file.name, files: [file] })
   if (firstCapture) applyCriteriaFromHash()
   await persistSession()
+}
+
+/**
+ * Opening a file again takes the place of what was kept of it before. When that has notes or pins,
+ * both stay, and the user is told about it.
+ */
+async function replaceEarlier(): Promise<void> {
+  const { files, fileName } = store()
+  const captures = await session.savedCaptures().catch(() => [])
+  const earlier = captures.filter((c) => !c.isOpen && !c.isOpenElsewhere && sameFiles(c.files, files))
+  await removeCaptures(earlier.filter((c) => c.notes + c.pins === 0).map((c) => c.id))
+  const annotated = earlier.find((c) => c.notes + c.pins > 0)
+  if (!annotated) return
+  toast(`You opened ${fileName} before`, {
+    description: `That one has your ${annotationsText(annotated)}.`,
+    action: { label: 'Go to it', onClick: () => openSaved(annotated) },
+    duration: 8000,
+  })
 }
 
 /** Tells whether the file could be read. */
 async function openFile(file: File): Promise<boolean> {
   try {
-    await open(await parseWithProgress(file), file.name)
+    await open(await parseWithProgress(file), describeFile(file))
     return true
   } catch (error) {
     store().setLoading(null)
@@ -141,13 +174,15 @@ export function openFiles(files: readonly File[]): void {
       if (opened) await mergeFile(file)
       else opened = await openFile(file)
     }
+    if (opened) await replaceEarlier()
   })
 }
 
 export function openSample(): void {
   discardCapture({ title: 'Load the sample capture?', confirmLabel: 'Delete and load' }, async () => {
     const { createSampleLog } = await import('@/har/sample')
-    await open(createSampleLog(), 'sample-shop.har')
+    await open(createSampleLog(), { name: 'sample-shop.har', size: 0, lastModified: 0 })
+    await replaceEarlier()
   })
 }
 
@@ -155,9 +190,13 @@ export async function mergeFile(file: File): Promise<void> {
   try {
     const added = await parseWithProgress(file)
     // The capture may have been closed while the file was being read.
-    if (!store().log) return await open(added, file.name)
+    if (!store().log) return await open(added, describeFile(file))
     disconnectStream()
-    store().mergeCapture({ log: added, fileName: `${baseName(store().fileName)} + ${file.name}` })
+    store().mergeCapture({
+      log: added,
+      fileName: `${baseName(store().fileName)} + ${file.name}`,
+      files: [describeFile(file)],
+    })
     await persistSession()
     toast.success(`Merged ${pluralize(added.entries.length, 'request')} from ${file.name}`)
   } catch (error) {
@@ -166,36 +205,86 @@ export async function mergeFile(file: File): Promise<void> {
   }
 }
 
+function showComparison(log: HarLog, fileName: string): void {
+  store().setComparison({ fileName, entries: toEntries(log) })
+  store().setView('compare')
+}
+
 export async function loadComparison(file: File): Promise<void> {
   try {
-    const log = await parseHarFile(file)
-    store().setComparison({ fileName: file.name, entries: toEntries(log) })
-    store().setView('compare')
+    showComparison(await parseHarFile(file), file.name)
   } catch (error) {
     toast.error(`Couldn’t load ${file.name}`, { description: messageOf(error) })
   }
 }
 
+function close(): void {
+  leaveCapture()
+  store().closeCapture()
+  clearHash()
+  void refreshCaptures()
+}
+
+/** The capture stays in the list of saved ones, unless it is a live one. */
 export function closeCapture(): void {
-  discardCapture({ title: 'Close this capture?', confirmLabel: 'Delete and close' }, async () => {
-    const wasLive = store().source === 'live'
-    disconnectStream()
-    store().closeCapture()
-    clearHash()
-    if (!wasLive) await session.clearSession()
+  discardCapture({ title: 'Close this capture?', confirmLabel: 'Delete and close' }, async () => close())
+}
+
+/* ─── Saved captures ─── */
+
+type Saved = Pick<SavedCapture, 'id' | 'fileName'>
+
+/** Goes on with a saved capture where the user left it. */
+export function openSaved({ id, fileName }: Saved): void {
+  const question = { title: `Open ${fileName}?`, confirmLabel: 'Delete and open' }
+  discardCapture(question, async () => {
+    saveDeletions()
+    store().setLoading({ label: `Opening ${fileName}`, progress: null })
+    const saved = await session.openSession(id).catch(() => null)
+    if (saved) {
+      const firstCapture = store().log === null
+      disconnectStream()
+      store().openCapture(saved)
+      if (firstCapture) applyCriteriaFromHash()
+    } else {
+      store().setLoading(null)
+      toast.error(`Couldn’t open ${fileName}`, {
+        description: 'It is open in another tab, or was deleted there.',
+      })
+    }
+    void refreshCaptures()
+  })
+}
+
+export async function compareWithSaved({ id, fileName }: Saved): Promise<void> {
+  const saved = await session.readSession(id).catch(() => null)
+  if (saved) showComparison(saved.log, fileName)
+  else toast.error(`Couldn’t load ${fileName}`, { description: 'It is no longer saved.' })
+}
+
+/** Deletes the open capture along with what is saved of it. */
+export function deleteOpenCapture(): void {
+  const id = session.currentSession()
+  if (id === null) return closeCapture()
+  const open = { id, fileName: store().fileName }
+  close()
+  deleteCaptures([open], () => {
+    if (!store().log) openSaved(open)
   })
 }
 
 async function restore(): Promise<void> {
-  const saved = await session.restoreSession()
-  // A file dropped in the meantime wins.
-  if (!saved || store().log) return
+  const wanted = takeCaptureFromHash()
+  const saved = await session.restoreSession(wanted)
+  void refreshCaptures()
+  if (!saved) {
+    if (wanted) toast.error('This capture is no longer saved in this browser')
+    return
+  }
   store().openCapture(saved)
   applyCriteriaFromHash()
   if (!saved.copied) return
-  const { notes, pinnedIds } = store()
-  copied = { notes, pinnedIds }
-  store().markSaved([])
+  store().markSaved(null)
   void persistSession()
 }
 

@@ -1,6 +1,7 @@
 import type { EntryPair } from '@/har/compare'
 import type { InspectorTab } from '@/har/search'
 import { toggled } from '@/lib/toggled'
+import type { SavedCapture } from './library-slice'
 import type { SliceCreator } from './types'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -42,6 +43,8 @@ export type OpenDialog =
       back?: OpenDialog
     }
   | { type: 'replay'; entryId: number }
+  | { type: 'captures' }
+  | { type: 'rename'; capture: Pick<SavedCapture, 'id' | 'fileName' | 'isOpen'>; back?: OpenDialog }
   | { type: 'discard'; title: string; confirmLabel: string; alternative?: string; onConfirm: () => void }
 
 export interface UiSlice {

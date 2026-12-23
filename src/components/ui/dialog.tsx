@@ -22,6 +22,11 @@ function focusContent(e: Event) {
   ;(e.currentTarget as HTMLElement).focus()
 }
 
+/** Messages are on top of dialogs, so clicking one doesn't mean that the dialog is done with. */
+function onInteractOutside(e: CustomEvent) {
+  if (e.target instanceof Element && e.target.closest('[data-sonner-toaster]')) e.preventDefault()
+}
+
 /** Escape first does what it does in a field with `data-escape`, such as clearing it. */
 function onEscapeKeyDown(e: KeyboardEvent) {
   if (e.target instanceof HTMLElement && e.target.dataset.escape !== undefined) e.preventDefault()
@@ -41,6 +46,7 @@ export function DialogContent({ className, children, hideClose, full, ...props }
         // Focusing the first button would show its tooltip on top of what the dialog is opened for.
         onOpenAutoFocus={full ? focusContent : undefined}
         onEscapeKeyDown={onEscapeKeyDown}
+        onInteractOutside={onInteractOutside}
         {...props}
       >
         {children}
@@ -100,6 +106,7 @@ export function SheetContent({
           className,
         )}
         onEscapeKeyDown={onEscapeKeyDown}
+        onInteractOutside={onInteractOutside}
         {...props}
       >
         {children}

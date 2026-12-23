@@ -10,6 +10,8 @@ import { trackSessionState } from '@/services/session'
 import { connectStream, disconnectStream, streamConfig } from '@/services/stream'
 import { useAppStore } from '@/store'
 import { useHasCapture } from '@/store/selectors'
+import { CapturesDialog } from '@/features/captures/captures-dialog'
+import { RenameDialog } from '@/features/captures/rename-dialog'
 import { AppShell } from '@/features/shell/app-shell'
 import { useGlobalShortcuts } from '@/features/shortcuts/use-global-shortcuts'
 import { DropOverlay, LoadingScreen } from '@/features/welcome/status-screens'
@@ -61,7 +63,9 @@ export function App() {
       ) : (
         <WelcomeScreen />
       )}
-      <DropOverlay visible={dragging} replacing={hasCapture} />
+      <DropOverlay visible={dragging} hasCapture={hasCapture} />
+      <CapturesDialog />
+      <RenameDialog />
       <Toaster />
     </TooltipProvider>
   )

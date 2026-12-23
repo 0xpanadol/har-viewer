@@ -1,3 +1,4 @@
+import type { SourceFile } from '@/har/capture-info'
 import { EMPTY_CRITERIA } from '@/har/filter'
 import { mergeLog } from '@/har/merge'
 import { captureRange, growRange, toEntries, toEntry } from '@/har/parse'
@@ -22,6 +23,7 @@ export interface Comparison {
 export interface OpenCaptureInput {
   log: HarLog
   fileName: string
+  files?: SourceFile[]
   /** Stable ids from a persisted session. */
   ids?: number[]
   /** The filters, notes and so on of a restored session. A capture without one starts clean. */
@@ -41,6 +43,8 @@ export interface LiveEntry {
 
 export interface CaptureSlice {
   fileName: string
+  /** What the capture was read from, as far as that is known. */
+  files: SourceFile[]
   log: HarLog | null
   entries: Entry[]
   range: CaptureRange
@@ -55,12 +59,13 @@ export interface CaptureSlice {
   setLoading: (loading: LoadingState | null) => void
   openCapture: (input: OpenCaptureInput) => void
   /** Adds a log to the open capture, which keeps its notes, pins, filters and selection. */
-  mergeCapture: (input: { log: HarLog; fileName: string }) => void
+  mergeCapture: (input: { log: HarLog; fileName: string; files?: SourceFile[] }) => void
+  renameCapture: (fileName: string) => void
   closeCapture: () => void
   removeEntries: (ids: readonly number[], nextSelectedId: number | null) => void
   undoRemove: () => boolean
-  /** Records which entries were written to the saved session. */
-  markSaved: (entries: Entry[]) => void
+  /** Records which entries were written to the saved session, or null while the first save is pending. */
+  markSaved: (entries: Entry[] | null) => void
   setComparison: (comparison: Comparison | null) => void
   setLive: (live: LiveInfo | null) => void
   openLive: (input: { label: string; creator?: { name: string; version: string } }) => void
@@ -82,6 +87,7 @@ const RESET_PER_FILE = {
 
 export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
   fileName: '',
+  files: [],
   log: null,
   entries: [],
   range: { start: 0, end: 0 },
@@ -94,13 +100,14 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
   live: null,
   setLoading: (loading) => set({ loading }),
 
-  openCapture: ({ log, fileName, ids, state }) => {
+  openCapture: ({ log, fileName, files = [], ids, state }) => {
     const entries = toEntries(log, ids)
     set({
       source: 'file',
       live: null,
       log,
       fileName,
+      files,
       entries,
       range: captureRange(entries),
       savedEntries: state ? entries : null,
@@ -114,7 +121,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     })
   },
 
-  mergeCapture: ({ log: added, fileName }) => {
+  mergeCapture: ({ log: added, fileName, files = [] }) => {
     const s = get()
     if (!s.log) return
     const { log, entries } = mergeLog(s.log, s.entries, added)
@@ -129,6 +136,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       live: null,
       log,
       fileName,
+      files: [...s.files, ...files],
       entries,
       range,
       undoStack: [],
@@ -139,12 +147,15 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
     })
   },
 
+  renameCapture: (fileName) => set({ fileName }),
+
   closeCapture: () =>
     set({
       source: 'file',
       live: null,
       log: null,
       fileName: '',
+      files: [],
       entries: [],
       range: { start: 0, end: 0 },
       savedEntries: null,
@@ -191,6 +202,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       source: 'live',
       live: { status: 'open', label },
       fileName: label,
+      files: [],
       log: { version: '1.2', creator, pages: [], entries: [] },
       entries: [],
       range: { start: 0, end: 0 },
