@@ -6,7 +6,7 @@ import { STATUS_DOT } from '@/components/status-colors'
 import type { InitiatorRow } from '@/har/initiators'
 import { entryStatusGroup } from '@/har/parse'
 import { cn } from '@/lib/cn'
-import { formatDuration } from '@/lib/format'
+import { formatDuration, formatNumber } from '@/lib/format'
 import { useAppStore } from '@/store'
 
 const ROW_HEIGHT = 28
@@ -73,7 +73,9 @@ function TreeItem({ row, open, selected, onToggle, style }: TreeItemProps) {
         <RequestName entry={entry} />
       </span>
       {hasChildren && (
-        <span className="rounded bg-muted px-1.5 text-2xs text-muted-foreground tabular">{node.size}</span>
+        <span className="rounded bg-muted px-1.5 text-2xs text-muted-foreground tabular">
+          {formatNumber(node.size)}
+        </span>
       )}
       <span className="w-16 shrink-0 text-right font-mono text-subtle-foreground tabular">
         {formatDuration(entry.time)}

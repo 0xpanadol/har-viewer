@@ -1,4 +1,4 @@
-import { formatSpan, pluralize } from '@/lib/format'
+import { formatNumber, formatSpan, pluralize } from '@/lib/format'
 import { groupBy } from '@/lib/group-by'
 import { requestBodyText } from './body'
 import { failureReason, shortReason } from './failure'
@@ -153,7 +153,7 @@ export function duplicateGroups(entries: readonly Entry[]): Entry[][] {
 function duplicates(entries: readonly Entry[]): IssueItem[] {
   return duplicateGroups(entries)
     .sort((a, b) => b.length - a.length)
-    .map((group) => ({ entries: group, metric: `×${group.length}` }))
+    .map((group) => ({ entries: group, metric: `×${formatNumber(group.length)}` }))
 }
 
 type CheckDefinition = Omit<IssueCheck, 'items'> & { run: (entries: readonly Entry[]) => IssueItem[] }

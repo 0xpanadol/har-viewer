@@ -225,13 +225,13 @@ export function CompareChanges({ diff, captures }: CompareChangesProps) {
     <Tabs defaultValue="changed" className="rounded-lg border bg-panel">
       <TabsList className="border-b px-4">
         <TabsTrigger value="changed">
-          Changed <span className="text-subtle-foreground tabular">{diff.changed.length}</span>
+          Changed <span className="text-subtle-foreground tabular">{formatNumber(diff.changed.length)}</span>
         </TabsTrigger>
         <TabsTrigger value="added">
-          New <span className="text-subtle-foreground tabular">{diff.added.length}</span>
+          New <span className="text-subtle-foreground tabular">{formatNumber(diff.added.length)}</span>
         </TabsTrigger>
         <TabsTrigger value="removed">
-          Removed <span className="text-subtle-foreground tabular">{diff.removed.length}</span>
+          Removed <span className="text-subtle-foreground tabular">{formatNumber(diff.removed.length)}</span>
         </TabsTrigger>
       </TabsList>
       <TabsContent value="changed" className="outline-none">

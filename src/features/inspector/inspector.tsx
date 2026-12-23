@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { InspectorTab } from '@/har/search'
 import type { Entry } from '@/har/types'
 import { cn } from '@/lib/cn'
+import { formatNumber } from '@/lib/format'
 import { useAppStore } from '@/store'
 import { useSelectedEntry } from '@/store/selectors'
 import { FindArea } from './find-area'
@@ -71,7 +72,9 @@ function InspectorPanel({ entry, find, onFindChange }: InspectorPanelProps) {
           <TabsTrigger key={t.id} value={t.id}>
             {t.label}
             {t.count !== undefined && (
-              <span className="text-xs font-normal text-subtle-foreground tabular">{t.count}</span>
+              <span className="text-xs font-normal text-subtle-foreground tabular">
+                {formatNumber(t.count)}
+              </span>
             )}
             {t.dot && (
               <span className="size-1.5 rounded-full bg-primary/70" role="img" aria-label="has content" />
