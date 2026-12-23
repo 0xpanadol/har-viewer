@@ -21,9 +21,6 @@ export function validateHar(log: HarLog, entries: readonly Entry[]): ValidationI
     if (e.response?.content?.size !== undefined && e.response.content.size < -1) {
       push(id, 'warning', `Negative content size: ${e.response.content.size}`)
     }
-    if (e.response?.status === 0 && !e.response.statusText) {
-      push(id, 'warning', 'Status 0 — request was blocked, aborted or never completed')
-    }
   }
 
   return issues

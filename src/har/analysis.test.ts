@@ -119,6 +119,12 @@ describe('validateHar', () => {
     const issues = validateHar({ entries: [] }, [])
     expect(issues.map((i) => i.entryId)).toEqual([null, null])
   })
+
+  it('has nothing against requests that failed', () => {
+    const sample = createSampleLog()
+    expect(sample.entries.some((e) => e.response.status === 0)).toBe(true)
+    expect(validateHar(sample, toEntries(sample))).toEqual([])
+  })
 })
 
 describe('phaseSegments', () => {
