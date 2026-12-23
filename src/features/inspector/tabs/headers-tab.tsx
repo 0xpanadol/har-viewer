@@ -1,6 +1,7 @@
 import { CopyButton } from '@/components/copy-button'
 import { KeyValueList, type KeyValue } from '@/components/key-value-list'
 import { Section } from '@/components/section'
+import { KIND_LABELS } from '@/har/kind'
 import type { Entry, HarNameValue } from '@/har/types'
 import { formatTimestamp } from '@/lib/format'
 
@@ -16,6 +17,7 @@ export function HeadersTab({ entry }: { entry: Entry }) {
     { name: 'Request URL', value: entry.url },
     { name: 'Request method', value: entry.method },
     { name: 'Status code', value: `${entry.status} ${entry.statusText}`.trim() },
+    { name: 'Requested as', value: KIND_LABELS[entry.kind] },
     ...(serverIPAddress ? [{ name: 'Remote address', value: serverIPAddress }] : []),
     ...(entry.httpVersion ? [{ name: 'Protocol', value: entry.httpVersion }] : []),
     ...(connection ? [{ name: 'Connection ID', value: connection }] : []),

@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/format'
 import { useAppStore } from '@/store'
 import { useCriteria, useVisibleEntries } from '@/store/selectors'
 import { ActiveFilters } from './active-filters'
+import { KindBar } from './kind-bar'
 import { SearchField } from './search-field'
 
 /** Shared header for the filtered views (requests, waterfall, timeline). */
@@ -21,7 +22,7 @@ export function FilterToolbar({ actions }: { actions?: ReactNode }) {
   const active = countActiveFilters(useCriteria())
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-b px-3 py-2">
+    <div className="@container flex shrink-0 flex-col gap-1.5 border-b px-3 py-2">
       <div className="flex items-center gap-2">
         <Tooltip content={sidebarOpen && isDesktop ? 'Hide filters' : 'Show filters'} shortcut={['F']}>
           <Button
@@ -53,6 +54,7 @@ export function FilterToolbar({ actions }: { actions?: ReactNode }) {
           {actions}
         </div>
       </div>
+      <KindBar />
       <ActiveFilters />
     </div>
   )

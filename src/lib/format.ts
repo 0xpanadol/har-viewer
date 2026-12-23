@@ -49,3 +49,8 @@ export const pluralize = (count: number, singular: string, plural = `${singular}
 
 /** Axis tick label: a bare "0" at the origin reads cleaner than "<1 ms". */
 export const formatTick = (ms: number) => (ms === 0 ? '0' : formatDuration(ms))
+
+/** Drops the start of text whose end tells most, such as a path: "…/v1/users/heartbeat". */
+export function shortenStart(text: string, length: number): string {
+  return text.length > length ? `…${text.slice(1 - length)}` : text
+}

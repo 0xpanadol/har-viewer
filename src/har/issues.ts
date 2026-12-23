@@ -1,4 +1,4 @@
-import { findHeader } from './parse'
+import { findHeader } from './headers'
 import type { Entry } from './types'
 
 export type IssueSeverity = 'critical' | 'warning' | 'info'

@@ -1,6 +1,8 @@
-import { X } from 'lucide-react'
+import { EyeOff, X } from 'lucide-react'
+import { FACET_KINDS, FACET_LABELS, type FacetKind } from '@/har/facets'
 import type { FilterCriteria } from '@/har/filter'
-import { formatBytes, formatDuration } from '@/lib/format'
+import { cn } from '@/lib/cn'
+import { formatBytes, formatDuration, shortenStart } from '@/lib/format'
 import { useAppStore } from '@/store'
 import { useCriteria } from '@/store/selectors'
 
@@ -8,6 +10,10 @@ interface Chip {
   key: string
   label: string
   value: string
+  /** All of it, when the value is shortened. */
+  title?: string
+  /** Whether the chip leaves something out instead of narrowing down to it. */
+  hidden?: boolean
   clear: () => void
 }
 
@@ -17,41 +23,35 @@ function rangeText(min: number | null, max: number | null, format: (n: number) =
   return `≤ ${format(max!)}`
 }
 
-function listText(values: string[]) {
-  return values.length > 2 ? `${values.slice(0, 2).join(', ')} +${values.length - 2}` : values.join(', ')
+function listText(kind: FacetKind, values: readonly string[]) {
+  const names = values.map((value) => value || '(none)')
+  // The end of a URL tells most, and a chip has no room for two of them.
+  const [shown, limit] = kind === 'urls' ? [names.map((name) => shortenStart(name, 28)), 1] : [names, 2]
+  const more = shown.length > limit ? ` +${shown.length - limit}` : ''
+  return { value: shown.slice(0, limit).join(', ') + more, title: names.join('\n') }
 }
 
 function buildChips(c: FilterCriteria): Chip[] {
   const s = useAppStore.getState
   const chips: Chip[] = []
-  if (c.statuses.length)
-    chips.push({
-      key: 'status',
-      label: 'Status',
-      value: listText(c.statuses),
-      clear: () => s().setFacet('statuses', []),
-    })
-  if (c.methods.length)
-    chips.push({
-      key: 'method',
-      label: 'Method',
-      value: listText(c.methods),
-      clear: () => s().setFacet('methods', []),
-    })
-  if (c.types.length)
-    chips.push({
-      key: 'type',
-      label: 'Type',
-      value: listText(c.types),
-      clear: () => s().setFacet('types', []),
-    })
-  if (c.domains.length)
-    chips.push({
-      key: 'domain',
-      label: 'Domain',
-      value: listText(c.domains),
-      clear: () => s().setFacet('domains', []),
-    })
+  for (const kind of FACET_KINDS) {
+    // The bar above shows these.
+    if (kind === 'kinds') continue
+    const label = FACET_LABELS[kind]
+    const { [kind]: picked, hidden } = c
+    if (picked.length) {
+      chips.push({ key: kind, label, ...listText(kind, picked), clear: () => s().setPicked(kind, []) })
+    }
+    if (hidden[kind]) {
+      chips.push({
+        key: `hidden-${kind}`,
+        label,
+        ...listText(kind, hidden[kind]),
+        hidden: true,
+        clear: () => s().setHidden(kind, []),
+      })
+    }
+  }
   if (c.minTime !== null || c.maxTime !== null) {
     chips.push({
       key: 'time',
@@ -90,14 +90,23 @@ export function ActiveFilters() {
       {chips.map((chip) => (
         <span
           key={chip.key}
+          title={chip.title}
           className="inline-flex h-6 items-center gap-1 rounded-md border bg-background pr-0.5 pl-2 text-xs"
         >
+          {chip.hidden && <EyeOff className="size-3 text-danger" aria-label="Hidden" />}
           <span className="text-muted-foreground">{chip.label}</span>
-          <span className="max-w-48 truncate font-medium">{chip.value}</span>
+          <span
+            className={cn(
+              'max-w-56 truncate font-medium',
+              chip.hidden && 'line-through decoration-danger/60',
+            )}
+          >
+            {chip.value}
+          </span>
           <button
             type="button"
             onClick={chip.clear}
-            aria-label={`Remove ${chip.label} filter`}
+            aria-label={chip.hidden ? `Show hidden ${chip.label} again` : `Remove ${chip.label} filter`}
             className="grid size-5 place-items-center rounded text-subtle-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
           >
             <X className="size-3" />

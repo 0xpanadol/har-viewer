@@ -1,4 +1,4 @@
-import { EMPTY_CRITERIA, type FilterCriteria } from '@/har/filter'
+import { CRITERIA_KEYS } from '@/har/filter'
 import { pick } from '@/lib/pick'
 import { tryStorage } from '@/lib/web-storage'
 import type { AppState } from './types'
@@ -13,7 +13,7 @@ const SESSION_KEYS = [
   'checkedIds',
   'pinnedIds',
   'notes',
-  ...(Object.keys(EMPTY_CRITERIA) as (keyof FilterCriteria)[]),
+  ...CRITERIA_KEYS,
 ] as const satisfies readonly (keyof AppState)[]
 
 /** What belongs to one capture. Every saved session keeps its own, unlike the shared preferences. */

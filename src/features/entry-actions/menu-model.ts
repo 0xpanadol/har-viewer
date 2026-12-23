@@ -5,6 +5,8 @@ import {
   Copy,
   Download,
   ExternalLink,
+  EyeOff,
+  Funnel,
   GitCompareArrows,
   Link,
   NotebookPen,
@@ -28,12 +30,15 @@ import {
 } from '@/services/entry-actions'
 import { exportEntries } from '@/services/export'
 import { useAppStore, type AppState } from '@/store'
+import { facetsOf, hide, showOnly } from '../filters/filter-actions'
 
 export type MenuNode =
   | {
       kind: 'item'
       id: string
       label: string
+      /** What exactly the item applies to, shown beside the label. */
+      detail?: string
       icon?: LucideIcon
       shortcut?: string
       danger?: boolean
@@ -56,6 +61,7 @@ export function buildEntryMenu(entry: Entry, state: AppState): MenuNode[] {
   const checked = state.checkedIds.includes(entry.id)
   const hasNote = Boolean(state.notes[entry.id])
   const partner = diffPartner(state, entry.id)
+  const facets = facetsOf(entry)
   const store = useAppStore.getState
 
   return [
@@ -92,6 +98,35 @@ export function buildEntryMenu(entry: Entry, state: AppState): MenuNode[] {
       label: 'Copy cookies as header',
       icon: Cookie,
       onSelect: () => copyCookieHeader([entry]),
+    },
+    { kind: 'separator', id: 'sep-filter' },
+    {
+      kind: 'submenu',
+      id: 'show-only',
+      label: 'Show only',
+      icon: Funnel,
+      items: facets.map(({ kind, value, label, text }) => ({
+        kind: 'item' as const,
+        id: kind,
+        label,
+        detail: text,
+        onSelect: () => showOnly(kind, value),
+      })),
+    },
+    {
+      kind: 'submenu',
+      id: 'hide',
+      label: 'Hide',
+      icon: EyeOff,
+      items: facets.map(({ kind, value, label, text }) => ({
+        kind: 'item' as const,
+        id: kind,
+        label,
+        detail: text,
+        // Only an open inspector can still show a request that is hidden already.
+        disabled: state.hidden[kind]?.includes(value),
+        onSelect: () => hide(kind, value),
+      })),
     },
     { kind: 'separator', id: 'sep-export' },
     {

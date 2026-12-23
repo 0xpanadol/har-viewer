@@ -1,11 +1,13 @@
 import type { FacetKind } from '@/har/facets'
 import {
+  CRITERIA_KEYS,
   EMPTY_CRITERIA,
   type FilterCriteria,
   type SearchScope,
   type SortColumn,
   type SortState,
 } from '@/har/filter'
+import { pick } from '@/lib/pick'
 import type { SliceCreator } from './types'
 
 export interface SavedView {
@@ -22,8 +24,14 @@ export interface FilterSlice extends FilterCriteria {
   setUseRegex: (value: boolean) => void
   setNegate: (value: boolean) => void
   setScope: (scope: SearchScope) => void
+  /** Picks a value, or drops it again. Picking a hidden value shows it. */
   toggleFacet: (kind: FacetKind, value: string) => void
+  /** Hides a value, or shows it again. */
+  toggleHidden: (kind: FacetKind, value: string) => void
+  /** Shows only these values and hides none; an empty list clears the facet. */
   setFacet: (kind: FacetKind, values: string[]) => void
+  setPicked: (kind: FacetKind, values: string[]) => void
+  setHidden: (kind: FacetKind, values: string[]) => void
   setTimeRange: (min: number | null, max: number | null) => void
   setSizeRange: (min: number | null, max: number | null) => void
   setTimeWindow: (window: [number, number] | null) => void
@@ -33,6 +41,14 @@ export interface FilterSlice extends FilterCriteria {
   saveView: (name: string) => void
   applyView: (id: string) => void
   deleteView: (id: string) => void
+}
+
+const toggled = (values: readonly string[], value: string) =>
+  values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
+
+function withHidden(hidden: FilterCriteria['hidden'], kind: FacetKind, values: string[]) {
+  const { [kind]: _previous, ...rest } = hidden
+  return values.length ? { ...rest, [kind]: values } : rest
 }
 
 export const createFilterSlice: SliceCreator<FilterSlice> = (set, get) => ({
@@ -46,10 +62,20 @@ export const createFilterSlice: SliceCreator<FilterSlice> = (set, get) => ({
   setScope: (scope) => set({ scope }),
 
   toggleFacet: (kind, value) => {
-    const current = get()[kind]
-    set({ [kind]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] })
+    const { [kind]: picked, hidden } = get()
+    const shown = (hidden[kind] ?? []).filter((v) => v !== value)
+    set({ [kind]: toggled(picked, value), hidden: withHidden(hidden, kind, shown) })
   },
-  setFacet: (kind, values) => set({ [kind]: values }),
+  toggleHidden: (kind, value) => {
+    const { [kind]: picked, hidden } = get()
+    set({
+      [kind]: picked.filter((v) => v !== value),
+      hidden: withHidden(hidden, kind, toggled(hidden[kind] ?? [], value)),
+    })
+  },
+  setFacet: (kind, values) => set({ [kind]: values, hidden: withHidden(get().hidden, kind, []) }),
+  setPicked: (kind, values) => set({ [kind]: values }),
+  setHidden: (kind, values) => set({ hidden: withHidden(get().hidden, kind, values) }),
 
   setTimeRange: (minTime, maxTime) => set({ minTime, maxTime }),
   setSizeRange: (minSize, maxSize) => set({ minSize, maxSize }),
@@ -67,26 +93,9 @@ export const createFilterSlice: SliceCreator<FilterSlice> = (set, get) => ({
   },
 
   saveView: (name) => {
-    const s = get()
-    const view: SavedView = {
-      id: crypto.randomUUID(),
-      name,
-      criteria: {
-        query: s.query,
-        useRegex: s.useRegex,
-        negate: s.negate,
-        scope: s.scope,
-        methods: s.methods,
-        statuses: s.statuses,
-        types: s.types,
-        domains: s.domains,
-        minTime: s.minTime,
-        maxTime: s.maxTime,
-        minSize: s.minSize,
-        maxSize: s.maxSize,
-      },
-    }
-    set({ savedViews: [...s.savedViews, view] })
+    const { timeWindow: _onlyFitsThisCapture, ...criteria } = pick(get(), CRITERIA_KEYS)
+    const view: SavedView = { id: crypto.randomUUID(), name, criteria }
+    set({ savedViews: [...get().savedViews, view] })
   },
 
   applyView: (id) => {

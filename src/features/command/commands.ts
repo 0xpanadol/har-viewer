@@ -4,9 +4,11 @@ import {
   Code,
   Download,
   Eye,
+  EyeOff,
   FileStack,
   FileUp,
   FlaskConical,
+  Funnel,
   GitCompareArrows,
   Keyboard,
   Link,
@@ -28,6 +30,7 @@ import {
 } from 'lucide-react'
 import { GithubIcon, REPO_URL } from '@/components/brand'
 import { toCurl } from '@/har/export/snippets'
+import { FACET_VALUES } from '@/har/facets'
 import { pickFile } from '@/lib/file-picker'
 import { copyText } from '@/lib/clipboard'
 import { MOD } from '@/lib/platform'
@@ -42,7 +45,13 @@ import {
 import { copyUrls, deleteEntries, deleteSelection } from '@/services/entry-actions'
 import { EXPORT_FORMATS, exportEntries, exportTarget } from '@/services/export'
 import { useAppStore, type AppState } from '@/store'
-import { selectSelectedEntry, selectVisibleCheckedIds, selectVisibleEntries } from '@/store/selectors'
+import {
+  selectFacets,
+  selectSelectedEntry,
+  selectVisibleCheckedIds,
+  selectVisibleEntries,
+} from '@/store/selectors'
+import { facetText, filterRequests, hide, showOnly } from '../filters/filter-actions'
 import { VIEWS } from '../shell/views'
 
 export interface Command {
@@ -119,6 +128,26 @@ export function buildCommands(state: AppState): CommandGroup[] {
           icon: Play,
           run: () => store().openDialog({ type: 'replay', entryId: selected.id }),
         },
+        ...(['urls', 'domains'] as const).flatMap((kind) => {
+          const name = kind === 'urls' ? 'URL' : 'domain'
+          const value = FACET_VALUES[kind](selected)
+          return [
+            {
+              id: `req-only-${kind}`,
+              label: `Show only this ${name}`,
+              icon: Funnel,
+              keywords: [value],
+              run: () => showOnly(kind, value),
+            },
+            {
+              id: `req-hide-${kind}`,
+              label: `Hide this ${name}`,
+              icon: EyeOff,
+              keywords: [value, 'exclude'],
+              run: () => hide(kind, value),
+            },
+          ]
+        }),
         {
           id: 'req-delete',
           label: 'Delete request',
@@ -138,14 +167,20 @@ export function buildCommands(state: AppState): CommandGroup[] {
         label: 'Show only failed requests',
         icon: CircleAlert,
         keywords: ['errors', '4xx', '5xx'],
-        run: () => store().applyCriteria({ statuses: ['4xx', '5xx', 'failed'] }),
+        run: () => filterRequests((s) => s.setFacet('statuses', ['4xx', '5xx', 'failed'])),
       },
       {
         id: 'f-slow',
         label: 'Show slow requests (over 1 s)',
         icon: Timer,
-        run: () => store().setTimeRange(1000, null),
+        run: () => filterRequests((s) => s.setTimeRange(1000, null)),
       },
+      ...selectFacets(state).kinds.map(({ value }) => ({
+        id: `f-kind-${value}`,
+        label: `Show only ${facetText('kinds', value)}`,
+        icon: Funnel,
+        run: () => showOnly('kinds', value),
+      })),
       {
         id: 'f-regex',
         label: state.useRegex ? 'Turn off regex search' : 'Search with regular expressions',
@@ -157,7 +192,7 @@ export function buildCommands(state: AppState): CommandGroup[] {
         id: `saved-${view.id}`,
         label: `Apply view: ${view.name}`,
         icon: Bookmark,
-        run: () => store().applyView(view.id),
+        run: () => filterRequests((s) => s.applyView(view.id)),
       })),
     ],
   })

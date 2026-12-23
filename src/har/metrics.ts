@@ -1,4 +1,5 @@
-import { captureRange, entryStatusGroup, findHeader, statusGroup } from './parse'
+import { findHeader } from './headers'
+import { captureRange, entryStatusGroup, statusGroup } from './parse'
 import { PHASES, phaseSegments, type PhaseKey } from './timings'
 import type { Entry, HarLog, StatusGroup } from './types'
 

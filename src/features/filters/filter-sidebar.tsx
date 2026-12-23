@@ -1,12 +1,12 @@
 import { STATUS_DOT } from '@/components/status-colors'
 import { Button } from '@/components/ui/button'
-import { STATUS_LABELS, type FacetKind } from '@/har/facets'
+import { FACET_LABELS, STATUS_LABELS, type FacetKind } from '@/har/facets'
 import { countActiveFilters, parseByteSize } from '@/har/filter'
 import type { StatusGroup } from '@/har/types'
 import { cn } from '@/lib/cn'
-import { formatBytes } from '@/lib/format'
+import { formatBytes, shortenStart } from '@/lib/format'
 import { useAppStore } from '@/store'
-import { selectFacets, useCriteria } from '@/store/selectors'
+import { selectFacets, selectUrlOptions, useCriteria } from '@/store/selectors'
 import { FacetList, FacetSection } from './facet-section'
 import { RangeFacet } from './range-facet'
 import { SavedViews } from './saved-views'
@@ -32,17 +32,26 @@ const parseMs = (input: string) => {
 export function FilterSidebar({ className }: { className?: string }) {
   const facets = useAppStore(selectFacets)
   const criteria = useCriteria()
+  const urls = useAppStore(selectUrlOptions)
   const toggleFacet = useAppStore((s) => s.toggleFacet)
+  const toggleHidden = useAppStore((s) => s.toggleHidden)
   const setFacet = useAppStore((s) => s.setFacet)
   const setTimeRange = useAppStore((s) => s.setTimeRange)
   const setSizeRange = useAppStore((s) => s.setSizeRange)
   const resetFilters = useAppStore((s) => s.resetFilters)
   const active = countActiveFilters(criteria)
 
-  const facetProps = (kind: FacetKind) => ({
+  const listProps = (kind: FacetKind) => ({
     selected: criteria[kind],
+    hidden: criteria.hidden[kind],
     onToggle: (value: string) => toggleFacet(kind, value),
     onOnly: (value: string) => setFacet(kind, [value]),
+    onHide: (value: string) => toggleHidden(kind, value),
+  })
+  const sectionProps = (kind: FacetKind) => ({
+    title: FACET_LABELS[kind],
+    activeCount: criteria[kind].length + (criteria.hidden[kind]?.length ?? 0),
+    onClear: () => setFacet(kind, []),
   })
 
   return (
@@ -55,14 +64,10 @@ export function FilterSidebar({ className }: { className?: string }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <FacetSection
-          title="Status"
-          activeCount={criteria.statuses.length}
-          onClear={() => setFacet('statuses', [])}
-        >
+        <FacetSection {...sectionProps('statuses')}>
           <FacetList
             options={facets.statuses}
-            {...facetProps('statuses')}
+            {...listProps('statuses')}
             renderLabel={(o) => (
               <span className="inline-flex items-center gap-2">
                 <span className={cn('size-1.5 rounded-full', STATUS_DOT[o.value as StatusGroup])} />
@@ -73,34 +78,40 @@ export function FilterSidebar({ className }: { className?: string }) {
           />
         </FacetSection>
 
-        <FacetSection
-          title="Method"
-          activeCount={criteria.methods.length}
-          onClear={() => setFacet('methods', [])}
-        >
+        <FacetSection {...sectionProps('methods')}>
           <FacetList
             options={facets.methods}
-            {...facetProps('methods')}
+            {...listProps('methods')}
             renderLabel={(o) => <span className="font-mono">{o.value}</span>}
           />
         </FacetSection>
 
-        <FacetSection title="Type" activeCount={criteria.types.length} onClear={() => setFacet('types', [])}>
-          <FacetList options={facets.types} {...facetProps('types')} limit={8} />
+        <FacetSection {...sectionProps('types')}>
+          <FacetList options={facets.types} {...listProps('types')} limit={8} />
         </FacetSection>
 
-        <FacetSection
-          title="Domain"
-          activeCount={criteria.domains.length}
-          onClear={() => setFacet('domains', [])}
-        >
+        <FacetSection {...sectionProps('domains')}>
           <FacetList
             options={facets.domains}
-            {...facetProps('domains')}
+            {...listProps('domains')}
             limit={8}
             renderLabel={(o) => <span className="font-mono">{o.value || '(none)'}</span>}
           />
         </FacetSection>
+
+        {urls.length > 0 && (
+          <FacetSection {...sectionProps('urls')}>
+            <FacetList
+              options={urls}
+              {...listProps('urls')}
+              renderLabel={(o) => (
+                <span className="font-mono" title={o.value}>
+                  {shortenStart(o.value, 26)}
+                </span>
+              )}
+            />
+          </FacetSection>
+        )}
 
         <FacetSection
           title="Duration"

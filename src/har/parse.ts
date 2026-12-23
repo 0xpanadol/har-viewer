@@ -1,5 +1,7 @@
+import { findHeader } from './headers'
+import { requestKind } from './kind'
 import { repairEntry, repairLog } from './repair'
-import type { CaptureRange, Entry, HarEntry, HarLog, HarNameValue, StatusGroup } from './types'
+import type { CaptureRange, Entry, HarEntry, HarLog, StatusGroup } from './types'
 
 export class HarParseError extends Error {
   override name = 'HarParseError'
@@ -13,11 +15,6 @@ export function normalizeLog(data: unknown): HarLog {
     throw new HarParseError('No "log.entries" array found — this does not look like a HAR file.')
   }
   return repairLog(candidate as HarLog)
-}
-
-export function findHeader(headers: HarNameValue[] | undefined, name: string): string | undefined {
-  const lower = name.toLowerCase()
-  return headers?.find((h) => h.name.toLowerCase() === lower)?.value
 }
 
 /** First match wins: `image` precedes `xml` so that image/svg+xml counts as an image. */
@@ -110,6 +107,7 @@ export function toEntry(source: HarEntry, id: number): Entry {
     status: raw.response?.status ?? 0,
     statusText: raw.response?.statusText ?? '',
     pending: raw.response?._pending === true,
+    kind: requestKind(raw),
     type: resourceType(raw),
     size: contentSize(raw),
     transferSize: transferSize(raw),

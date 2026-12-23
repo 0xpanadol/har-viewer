@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { countValues, FACET_VALUES } from './facets'
 import {
   applyTimeWindow,
   compileMatcher,
@@ -8,6 +9,7 @@ import {
   parseByteSize,
   pinFirst,
   sortEntries,
+  type FilterCriteria,
 } from './filter'
 import { entry } from './test-utils'
 
@@ -55,6 +57,31 @@ describe('filterEntries', () => {
       filterEntries(entries, { ...EMPTY_CRITERIA, minTime: 100, maxTime: 1000 }).map((e) => e.id),
     ).toEqual([0, 1])
     expect(filterEntries(entries, { ...EMPTY_CRITERIA, minSize: 1024 }).map((e) => e.id)).toEqual([0, 2])
+  })
+
+  it('leaves out hidden values, also when others of the same facet are picked', () => {
+    const ids = (c: Partial<FilterCriteria>) =>
+      filterEntries(entries, { ...EMPTY_CRITERIA, ...c }).map((e) => e.id)
+    expect(ids({ hidden: { domains: ['cdn.b.com'] } })).toEqual([0, 1, 3])
+    expect(ids({ hidden: { domains: ['cdn.b.com'], statuses: ['4xx'] } })).toEqual([0, 3])
+    expect(ids({ methods: ['GET'], hidden: { methods: ['POST'], kinds: ['js'] } })).toEqual([0, 3])
+    expect(ids({ domains: ['a.com'], hidden: { domains: ['a.com'] } })).toEqual([])
+  })
+
+  it('takes a URL to be the same whatever its query', () => {
+    const calls = ['/poll?t=1', '/poll?t=2', '/poll/x', '/poll#a'].map((path, i) =>
+      entry(i, { url: `https://a.com${path}` }),
+    )
+    const poll = FACET_VALUES.urls(calls[0]!)
+    expect(poll).toBe('a.com/poll')
+    expect(filterEntries(calls, { ...EMPTY_CRITERIA, urls: [poll] }).map((e) => e.id)).toEqual([0, 1, 3])
+    expect(filterEntries(calls, { ...EMPTY_CRITERIA, hidden: { urls: [poll] } }).map((e) => e.id)).toEqual([
+      2,
+    ])
+    expect(countValues(calls, 'urls', [poll, 'a.com/gone'])).toEqual([
+      { value: poll, count: 3 },
+      { value: 'a.com/gone', count: 0 },
+    ])
   })
 
   it('searches the selected scope and supports negation', () => {

@@ -74,6 +74,7 @@ const entry = object({
   serverIPAddress: text,
   connection: text,
   pageref: text,
+  _resourceType: text,
   request: object({
     method: text,
     url: text,

@@ -4,6 +4,7 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(
 
 /** Label for the primary modifier: ⌘ on Apple platforms, Ctrl elsewhere. */
 export const MOD = isMac ? '⌘' : 'Ctrl'
+export const ALT = isMac ? '⌥' : 'Alt'
 
 export function isModKey(event: KeyboardEvent | ReactKeyboardEvent): boolean {
   return isMac ? event.metaKey : event.ctrlKey

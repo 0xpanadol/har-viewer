@@ -1,10 +1,19 @@
 import { useShallow } from 'zustand/react/shallow'
-import { computeFacets } from '@/har/facets'
-import { applyTimeWindow, filterEntries, pinFirst, sortEntries, type FilterCriteria } from '@/har/filter'
+import { computeFacets, countValues } from '@/har/facets'
+import {
+  applyTimeWindow,
+  CRITERIA_KEYS,
+  EMPTY_CRITERIA,
+  filterEntries,
+  pinFirst,
+  sortEntries,
+  type FilterCriteria,
+} from '@/har/filter'
 import { detectIssues, issueCount } from '@/har/issues'
 import type { Entry, ValidationIssue } from '@/har/types'
 import { validateHar } from '@/har/validate'
 import { memoizeOne } from '@/lib/memo'
+import { pick } from '@/lib/pick'
 import { useAppStore, type AppState } from './index'
 
 /*
@@ -13,54 +22,12 @@ import { useAppStore, type AppState } from './index'
  * reference (no re-render) when unrelated state changes.
  */
 
-const criteriaOf = memoizeOne(
-  (
-    query: string,
-    useRegex: boolean,
-    negate: boolean,
-    scope: FilterCriteria['scope'],
-    methods: string[],
-    statuses: string[],
-    types: string[],
-    domains: string[],
-    minTime: number | null,
-    maxTime: number | null,
-    minSize: number | null,
-    maxSize: number | null,
-    timeWindow: [number, number] | null,
-  ): FilterCriteria => ({
-    query,
-    useRegex,
-    negate,
-    scope,
-    methods,
-    statuses,
-    types,
-    domains,
-    minTime,
-    maxTime,
-    minSize,
-    maxSize,
-    timeWindow,
-  }),
-)
+let criteria: FilterCriteria = EMPTY_CRITERIA
 
-export const selectCriteria = (s: AppState): FilterCriteria =>
-  criteriaOf(
-    s.query,
-    s.useRegex,
-    s.negate,
-    s.scope,
-    s.methods,
-    s.statuses,
-    s.types,
-    s.domains,
-    s.minTime,
-    s.maxTime,
-    s.minSize,
-    s.maxSize,
-    s.timeWindow,
-  )
+export function selectCriteria(s: AppState): FilterCriteria {
+  if (CRITERIA_KEYS.some((key) => s[key] !== criteria[key])) criteria = pick(s, CRITERIA_KEYS)
+  return criteria
+}
 
 const facetFiltered = memoizeOne((entries: Entry[], c: FilterCriteria) => filterEntries(entries, c))
 
@@ -121,6 +88,12 @@ export const selectDuplicateKeys = (s: AppState) => duplicates(s.entries)
 
 const facets = memoizeOne(computeFacets)
 export const selectFacets = (s: AppState) => facets(s.entries)
+
+const urlOptions = memoizeOne((entries: Entry[], picked: string[], hidden: string[] = []) =>
+  countValues(entries, 'urls', [...picked, ...hidden]),
+)
+/** Only the URLs that are filtered on. There can be thousands, so they are picked from a request. */
+export const selectUrlOptions = (s: AppState) => urlOptions(s.entries, s.urls, s.hidden.urls)
 
 const issues = memoizeOne(detectIssues)
 export const selectIssues = (s: AppState) => issues(s.entries)

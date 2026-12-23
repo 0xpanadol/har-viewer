@@ -1,22 +1,45 @@
+import { FACET_KINDS, type FacetKind } from '@/har/facets'
 import { EMPTY_CRITERIA, type FilterCriteria, type SearchScope } from '@/har/filter'
 import { useAppStore } from '@/store'
 
 const SCOPES: SearchScope[] = ['url', 'headers', 'body', 'all']
-const list = (value: string | null) => (value ? value.split(',').filter(Boolean) : [])
 const num = (value: string | null) =>
   value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null
 
-/** `#q=api&m=GET,POST&s=4xx&scope=all` — readable, so shared links can be hand-edited. */
+const FACET_PARAMS: Record<FacetKind, string> = {
+  kinds: 'k',
+  methods: 'm',
+  statuses: 's',
+  types: 't',
+  domains: 'd',
+  urls: 'u',
+}
+
+/** One parameter with commas between the values, or one per value when commas can be part of it. */
+function setList(p: URLSearchParams, kind: FacetKind, key: string, values: readonly string[] = []) {
+  if (kind === 'urls') for (const value of values) p.append(key, value)
+  else if (values.length) p.set(key, values.join(','))
+}
+
+function getList(p: URLSearchParams, kind: FacetKind, key: string): string[] {
+  const values = p.getAll(key)
+  return (kind === 'urls' ? values : values.flatMap((value) => value.split(','))).filter(Boolean)
+}
+
+/**
+ * `#q=api&m=GET,POST&s=4xx&-d=ads.com&scope=all` — readable, so shared links can be hand-edited.
+ * A minus in front hides the values instead.
+ */
 export function encodeCriteria(c: FilterCriteria): string {
   const p = new URLSearchParams()
   if (c.query) p.set('q', c.query)
   if (c.useRegex) p.set('rx', '1')
   if (c.negate) p.set('neg', '1')
   if (c.scope !== 'url') p.set('scope', c.scope)
-  if (c.methods.length) p.set('m', c.methods.join(','))
-  if (c.statuses.length) p.set('s', c.statuses.join(','))
-  if (c.types.length) p.set('t', c.types.join(','))
-  if (c.domains.length) p.set('d', c.domains.join(','))
+  for (const kind of FACET_KINDS) {
+    setList(p, kind, FACET_PARAMS[kind], c[kind])
+    setList(p, kind, `-${FACET_PARAMS[kind]}`, c.hidden[kind])
+  }
   if (c.minTime !== null) p.set('tmin', String(c.minTime))
   if (c.maxTime !== null) p.set('tmax', String(c.maxTime))
   if (c.minSize !== null) p.set('smin', String(c.minSize))
@@ -50,15 +73,20 @@ export function decodeCriteria(hash: string): Partial<FilterCriteria> | null {
   if (raw.startsWith('%7B') || raw.startsWith('{')) return decodeLegacy(raw)
   const p = new URLSearchParams(raw)
   const scope = p.get('scope') as SearchScope | null
+  const picked = {} as Record<FacetKind, string[]>
+  const hidden: FilterCriteria['hidden'] = {}
+  for (const kind of FACET_KINDS) {
+    picked[kind] = getList(p, kind, FACET_PARAMS[kind])
+    const values = getList(p, kind, `-${FACET_PARAMS[kind]}`)
+    if (values.length) hidden[kind] = values
+  }
   return {
     query: p.get('q') ?? '',
     useRegex: p.get('rx') === '1',
     negate: p.get('neg') === '1',
     scope: scope && SCOPES.includes(scope) ? scope : 'url',
-    methods: list(p.get('m')),
-    statuses: list(p.get('s')),
-    types: list(p.get('t')),
-    domains: list(p.get('d')),
+    ...picked,
+    hidden,
     minTime: num(p.get('tmin')),
     maxTime: num(p.get('tmax')),
     minSize: num(p.get('smin')),

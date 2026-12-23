@@ -1,4 +1,4 @@
-import { findHeader } from '../parse'
+import { findHeader } from '../headers'
 import type { HarEntry } from '../types'
 
 const SKIPPED = new Set(['host', 'content-length', 'connection'])

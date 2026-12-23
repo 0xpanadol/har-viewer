@@ -1,3 +1,5 @@
+import type { RequestKind } from './kind'
+
 /* ─── HAR 1.2 spec (http://www.softwareishard.com/blog/har-12-spec/) ─── */
 
 export interface HarFile {
@@ -29,6 +31,8 @@ export interface HarEntry {
   pageref?: string
   cache?: Record<string, unknown>
   _initiator?: { type?: string; url?: string; lineNumber?: number }
+  /** Chrome, Edge and Playwright: what the resource was requested as, e.g. xhr, script or document. */
+  _resourceType?: string
   _webSocketMessages?: WebSocketMessage[]
 }
 
@@ -120,7 +124,9 @@ export interface Entry {
   status: number
   statusText: string
   pending: boolean
-  /** Short resource type label: json, js, css, html, img, font… */
+  /** What the resource was requested as: a fetch, a document, a script… */
+  kind: RequestKind
+  /** What came back, as a short label for the content type: json, js, css, html, img, font… */
   type: string
   /** Decoded content size in bytes, or -1 when unknown. */
   size: number

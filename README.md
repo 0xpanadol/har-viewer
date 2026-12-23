@@ -15,7 +15,8 @@ Browser DevTools are great until you need to share a network capture, dig throug
 **Explore**
 
 - **Request table** — virtualized, sortable, with columns that adapt to the space available. Pinned requests float to the top; duplicates and notes are flagged inline.
-- **Faceted filters** — status class, method, type and domain with live counts and one-click “only”, plus duration and size ranges with quick presets.
+- **Kinds of requests** — Fetch/XHR, Doc, CSS, JS, Img and the rest, one click away as in browser dev tools. Works for captures from any browser: what the file doesn't say is worked out from its headers and content.
+- **Faceted filters** — status class, method, content type and domain with live counts, plus duration and size ranges with quick presets. Show only what you pick, or hide what's in the way (a tracker's domain, a polling URL) from the sidebar, a request's menu or the command palette.
 - **Search** — URL, headers, bodies or everything; regex and invert modes. Matching rows show where the match was (headers, request/response body, cookies).
 - **Time histogram** — requests over time, stacked by status. Drag across it to zoom the table into a time window.
 - **Saved views** — name any filter combination and reapply it to any capture. Filters are also encoded in the URL for sharing.
@@ -109,7 +110,7 @@ src/
     *.tsx           Shared app components (status/method labels, key-value lists, charts)
   features/         One folder per product area:
     shell/          Header, view tabs, workspace layout, status bar, bulk-action bar
-    filters/        Facet sidebar, search field, active-filter chips, saved views
+    filters/        Facet sidebar, kinds bar, search field, active-filter chips, saved views
     requests/       Virtualized table, row cells, time histogram, column menu
     inspector/      Request detail panel, tabs and response viewer
     waterfall/ timeline/ overview/ issues/ initiators/ compare/

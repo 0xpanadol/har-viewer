@@ -1,10 +1,11 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, EyeOff } from 'lucide-react'
 import { Collapsible } from 'radix-ui'
 import { useState, type ReactNode } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import type { FacetOption } from '@/har/facets'
 import { cn } from '@/lib/cn'
 import { formatNumber } from '@/lib/format'
+import { ALT } from '@/lib/platform'
 
 interface FacetSectionProps {
   title: string
@@ -49,44 +50,91 @@ export function FacetSection({
 interface FacetListProps {
   options: readonly FacetOption[]
   selected: readonly string[]
+  hidden?: readonly string[]
   onToggle: (value: string) => void
   onOnly: (value: string) => void
+  onHide: (value: string) => void
   renderLabel?: (option: FacetOption) => ReactNode
   /** Collapse long lists behind "Show all". */
   limit?: number
 }
 
-export function FacetList({ options, selected, onToggle, onOnly, renderLabel, limit }: FacetListProps) {
+const action =
+  'rounded px-1 py-0.5 text-2xs font-medium text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40'
+
+/** Faded rather than hidden, so that the keyboard can still reach them. */
+const revealed = 'pointer-fine:opacity-0 group-hover/opt:opacity-100 focus-visible:opacity-100'
+
+export function FacetList({
+  options,
+  selected,
+  hidden = [],
+  onToggle,
+  onOnly,
+  onHide,
+  renderLabel,
+  limit,
+}: FacetListProps) {
   const [expanded, setExpanded] = useState(false)
   const shown = limit && !expanded ? options.slice(0, limit) : options
 
   return (
     <ul className="flex flex-col">
       {shown.map((option) => {
-        const checked = selected.includes(option.value)
+        const { value } = option
+        const name = value || '(none)'
+        const checked = selected.includes(value)
+        const isHidden = hidden.includes(value)
         return (
-          <li key={option.value} className="group/opt relative">
-            <label className="flex h-7 cursor-default items-center gap-2 rounded-md px-1.5 text-xs select-none hover:bg-muted">
-              <Checkbox checked={checked} onCheckedChange={() => onToggle(option.value)} />
+          <li key={value} className="group/opt relative flex items-center rounded-md hover:bg-muted">
+            <label
+              className="flex h-7 min-w-0 flex-1 cursor-default items-center gap-2 px-1.5 text-xs select-none"
+              onClick={(e) => {
+                if (!e.altKey) return
+                e.preventDefault()
+                onHide(value)
+              }}
+            >
+              <Checkbox checked={checked} onCheckedChange={() => onToggle(value)} />
               <span
                 className={cn(
                   'min-w-0 flex-1 truncate',
                   checked ? 'text-foreground' : 'text-muted-foreground',
+                  isHidden && 'text-subtle-foreground line-through decoration-danger',
                 )}
               >
-                {renderLabel ? renderLabel(option) : option.value || '(none)'}
+                {renderLabel ? renderLabel(option) : name}
               </span>
-              <span className="text-2xs text-subtle-foreground tabular group-hover/opt:invisible">
+              <span
+                className={cn(
+                  'text-2xs text-subtle-foreground tabular group-hover/opt:opacity-0 group-has-[button:focus-visible]/opt:opacity-0',
+                  isHidden && 'pointer-fine:opacity-0',
+                )}
+              >
                 {formatNumber(option.count)}
               </span>
             </label>
-            <button
-              type="button"
-              onClick={() => onOnly(option.value)}
-              className="invisible absolute top-1/2 right-1 -translate-y-1/2 rounded px-1.5 py-0.5 text-2xs font-medium text-muted-foreground outline-none group-hover/opt:visible hover:bg-background hover:text-foreground focus-visible:visible"
-            >
-              Only
-            </button>
+            {/* On hover, except on touch screens, where they take a place of their own. */}
+            <div className="flex items-center rounded-md group-hover/opt:bg-muted pointer-fine:absolute pointer-fine:right-0.5">
+              <button
+                type="button"
+                onClick={() => onOnly(value)}
+                className={cn(action, revealed)}
+                aria-label={`Show only ${name}`}
+              >
+                Only
+              </button>
+              <button
+                type="button"
+                onClick={() => onHide(value)}
+                className={cn(action, isHidden ? 'text-danger' : revealed)}
+                aria-label={`Hide ${name}`}
+                aria-pressed={isHidden}
+                title={isHidden ? 'Show again' : `Hide (${ALT}-click the row)`}
+              >
+                <EyeOff className="size-3.5" />
+              </button>
+            </div>
           </li>
         )
       })}

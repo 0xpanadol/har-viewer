@@ -1,4 +1,4 @@
-import { entryStatusGroup } from './parse'
+import { FACET_KINDS, FACET_VALUES, type FacetKind } from './facets'
 import type { Entry } from './types'
 
 export type SearchScope = 'url' | 'headers' | 'body' | 'all'
@@ -10,15 +10,16 @@ export interface SortState {
   direction: SortDirection
 }
 
-export interface FilterCriteria {
+/** The picked values of each facet. An empty list means any. */
+type PickedFacets = Record<FacetKind, string[]>
+
+export interface FilterCriteria extends PickedFacets {
   query: string
   useRegex: boolean
   negate: boolean
   scope: SearchScope
-  methods: string[]
-  statuses: string[]
-  types: string[]
-  domains: string[]
+  /** Values to leave out, by facet. Facets that hide nothing have no list. */
+  hidden: Partial<PickedFacets>
   minTime: number | null
   maxTime: number | null
   minSize: number | null
@@ -32,16 +33,21 @@ export const EMPTY_CRITERIA: FilterCriteria = {
   useRegex: false,
   negate: false,
   scope: 'url',
-  methods: [],
+  kinds: [],
   statuses: [],
+  methods: [],
   types: [],
   domains: [],
+  urls: [],
+  hidden: {},
   minTime: null,
   maxTime: null,
   minSize: null,
   maxSize: null,
   timeWindow: null,
 }
+
+export const CRITERIA_KEYS = Object.keys(EMPTY_CRITERIA) as (keyof FilterCriteria)[]
 
 export type Matcher = (haystack: string) => boolean
 
@@ -103,16 +109,17 @@ export function haystack(entry: Entry, scope: SearchScope): string {
 /** All criteria except the time window — the histogram shows this set so brushing keeps context. */
 export function filterEntries(entries: readonly Entry[], c: FilterCriteria): Entry[] {
   const matcher = compileMatcher(c.query, c.useRegex)
-  const methods = new Set(c.methods)
-  const statuses = new Set(c.statuses)
-  const types = new Set(c.types)
-  const domains = new Set(c.domains)
+  const facets = FACET_KINDS.map((kind) => ({
+    valueOf: FACET_VALUES[kind],
+    picked: new Set(c[kind]),
+    hidden: new Set(c.hidden[kind]),
+  })).filter(({ picked, hidden }) => picked.size + hidden.size > 0)
 
   return entries.filter((e) => {
-    if (methods.size && !methods.has(e.method)) return false
-    if (statuses.size && !statuses.has(entryStatusGroup(e))) return false
-    if (types.size && !types.has(e.type)) return false
-    if (domains.size && !domains.has(e.host)) return false
+    for (const { valueOf, picked, hidden } of facets) {
+      const value = valueOf(e)
+      if (hidden.has(value) || (picked.size && !picked.has(value))) return false
+    }
     if (c.minTime !== null && e.time < c.minTime) return false
     if (c.maxTime !== null && e.time > c.maxTime) return false
     if (c.minSize !== null && e.size < c.minSize) return false
@@ -165,10 +172,7 @@ export function pinFirst(entries: Entry[], pinned: ReadonlySet<number>): Entry[]
 export function countActiveFilters(c: FilterCriteria): number {
   return (
     (c.query ? 1 : 0) +
-    (c.methods.length ? 1 : 0) +
-    (c.statuses.length ? 1 : 0) +
-    (c.types.length ? 1 : 0) +
-    (c.domains.length ? 1 : 0) +
+    FACET_KINDS.filter((kind) => c[kind].length || c.hidden[kind]?.length).length +
     (c.minTime !== null || c.maxTime !== null ? 1 : 0) +
     (c.minSize !== null || c.maxSize !== null ? 1 : 0) +
     (c.timeWindow ? 1 : 0)

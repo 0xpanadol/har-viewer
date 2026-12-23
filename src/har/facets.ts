@@ -1,7 +1,29 @@
+import { KIND_LABELS } from './kind'
 import { entryStatusGroup } from './parse'
 import type { Entry, StatusGroup } from './types'
 
-export type FacetKind = 'methods' | 'statuses' | 'types' | 'domains'
+/** The value each request has for a facet, which is what picking or hiding one compares. */
+export const FACET_VALUES = {
+  kinds: (e: Entry): string => e.kind,
+  statuses: (e: Entry): string => entryStatusGroup(e),
+  methods: (e: Entry): string => e.method,
+  types: (e: Entry): string => e.type,
+  domains: (e: Entry): string => e.host,
+  /** Without the query, so one value covers every call to an endpoint. */
+  urls: (e: Entry): string => e.host + e.path.split(/[?#]/, 1)[0],
+} as const
+
+export type FacetKind = keyof typeof FACET_VALUES
+export const FACET_KINDS = Object.keys(FACET_VALUES) as FacetKind[]
+
+export const FACET_LABELS: Record<FacetKind, string> = {
+  kinds: 'Kind',
+  statuses: 'Status',
+  methods: 'Method',
+  types: 'Content type',
+  domains: 'Domain',
+  urls: 'URL',
+}
 
 export interface FacetOption {
   value: string
@@ -55,19 +77,27 @@ function tally(entries: readonly Entry[], key: (e: Entry) => string): FacetOptio
   return [...counts].map(([value, count]) => ({ value, count }))
 }
 
-export interface FacetCounts {
-  statuses: FacetOption[]
-  methods: FacetOption[]
-  types: FacetOption[]
-  domains: FacetOption[]
+/** How often each of these values occurs, which can be never. */
+export function countValues(
+  entries: readonly Entry[],
+  kind: FacetKind,
+  values: readonly string[],
+): FacetOption[] {
+  if (!values.length) return []
+  const counts = new Map(tally(entries, FACET_VALUES[kind]).map((o) => [o.value, o.count]))
+  return values.map((value) => ({ value, count: counts.get(value) ?? 0 }))
 }
+
+/** The values to choose from. URLs are picked from a request instead: there can be thousands. */
+export type FacetCounts = Record<Exclude<FacetKind, 'urls'>, FacetOption[]>
 
 export function computeFacets(entries: readonly Entry[]): FacetCounts {
   return {
-    statuses: tally(entries, entryStatusGroup).sort(rankBy(STATUS_ORDER)),
-    methods: tally(entries, (e) => e.method).sort(rankBy(METHOD_ORDER)),
-    types: tally(entries, (e) => e.type).sort(rankBy(TYPE_ORDER)),
-    domains: tally(entries, (e) => e.host).sort(
+    kinds: tally(entries, FACET_VALUES.kinds).sort(rankBy(Object.keys(KIND_LABELS))),
+    statuses: tally(entries, FACET_VALUES.statuses).sort(rankBy(STATUS_ORDER)),
+    methods: tally(entries, FACET_VALUES.methods).sort(rankBy(METHOD_ORDER)),
+    types: tally(entries, FACET_VALUES.types).sort(rankBy(TYPE_ORDER)),
+    domains: tally(entries, FACET_VALUES.domains).sort(
       (a, b) => b.count - a.count || a.value.localeCompare(b.value),
     ),
   }
