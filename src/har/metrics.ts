@@ -2,6 +2,7 @@ import { isFromBrowser } from './cache'
 import { findHeader } from './headers'
 import { captureRange, entryStatusGroup, statusGroup } from './parse'
 import { protocolLabel } from './protocol'
+import { isRedirect } from './redirects'
 import { PHASES, phaseSegments, type PhaseKey } from './timings'
 import type { Entry, StatusGroup } from './types'
 
@@ -118,7 +119,7 @@ export function profilePerformance(entries: readonly Entry[]): PerformanceProfil
       if (e.cache === 'revalidated') revalidated++
       else if (isFromBrowser(e.cache)) cached++
       else if (e.status >= 200 && e.status < 400) fresh++
-      if (e.status >= 300 && e.status < 400 && e.status !== 304) redirects++
+      if (isRedirect(e)) redirects++
       const encoded = findHeader(e.raw.response?.headers, 'content-encoding')
       const bodySize = e.raw.response?.bodySize ?? -1
       const body = bodySize >= 0 ? bodySize : e.transferSize

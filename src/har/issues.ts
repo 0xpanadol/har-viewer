@@ -1,9 +1,12 @@
-import { formatSpan } from '@/lib/format'
+import { formatSpan, pluralize } from '@/lib/format'
 import { groupBy } from '@/lib/group-by'
 import { requestBodyText } from './body'
 import { failureReason, shortReason } from './failure'
 import { findHeader } from './headers'
 import { findTokens, tokenState, type Token } from './jwt'
+import { KIND_LABELS } from './kind'
+import { mixedContent } from './mixed-content'
+import { redirectChains } from './redirects'
 import type { Entry } from './types'
 
 export type IssueSeverity = 'critical' | 'warning' | 'info'
@@ -130,34 +133,10 @@ function renderBlocking(entries: readonly Entry[]): IssueItem[] {
     .map((e) => single(e, ms(e.time)))
 }
 
-function redirectChains(entries: readonly Entry[]): IssueItem[] {
-  const byUrl = new Map<string, Entry[]>()
-  for (const e of entries) byUrl.set(e.url, [...(byUrl.get(e.url) ?? []), e])
-
-  const visited = new Set<number>()
-  const chains: IssueItem[] = []
-  for (const start of entries) {
-    if (start.status < 300 || start.status >= 400 || visited.has(start.id)) continue
-    const chain = [start]
-    visited.add(start.id)
-    let next: string | undefined = start.raw.response?.redirectURL
-    while (next && chain.length < 12) {
-      const target: Entry | undefined = byUrl.get(next)?.find((e) => !visited.has(e.id))
-      if (!target) break
-      chain.push(target)
-      visited.add(target.id)
-      next = target.status >= 300 && target.status < 400 ? target.raw.response?.redirectURL : undefined
-    }
-    if (chain.length >= 2)
-      chains.push({ entries: chain, metric: `${chain.length - 1} hop${chain.length > 2 ? 's' : ''}` })
-  }
-  return chains.sort((a, b) => b.entries.length - a.entries.length)
-}
-
-function mixedContent(entries: readonly Entry[]): IssueItem[] {
-  const secureContext = entries.some((e) => e.url.startsWith('https://'))
-  if (!secureContext) return []
-  return entries.filter((e) => e.url.startsWith('http://')).map((e) => single(e, 'http'))
+function redirects(entries: readonly Entry[]): IssueItem[] {
+  return redirectChains(entries)
+    .sort((a, b) => b.length - a.length)
+    .map((chain) => ({ entries: chain, metric: pluralize(chain.length - 1, 'hop') }))
 }
 
 /**
@@ -198,9 +177,9 @@ const CHECKS: CheckDefinition[] = [
     id: 'mixed',
     title: 'Mixed content',
     severity: 'critical',
-    run: mixedContent,
+    run: (entries) => mixedContent(entries).map((e) => single(e, KIND_LABELS[e.kind])),
     description:
-      'Plain HTTP requests on a page that also loads HTTPS resources. Browsers block or warn on these.',
+      'Plain HTTP requests from a page opened over HTTPS. Browsers block them, or try HTTPS instead.',
   },
   {
     id: 'interrupted',
@@ -234,7 +213,7 @@ const CHECKS: CheckDefinition[] = [
     id: 'redirects',
     title: 'Redirect chains',
     severity: 'warning',
-    run: redirectChains,
+    run: redirects,
     description: 'Each hop adds a full round trip before the final resource loads.',
   },
   {

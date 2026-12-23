@@ -1,5 +1,6 @@
 import { groupBy } from '@/lib/group-by'
 import { captureRange } from './parse'
+import { isRedirect } from './redirects'
 import type { CaptureRange, Entry, HarPage } from './types'
 import { splitUrl } from './url'
 
@@ -32,8 +33,7 @@ export const groupByPage = (entries: readonly Entry[]) => groupBy(entries, (e) =
 
 /** The first document a page requested, past any redirects. Frames come later. */
 function documentUrl(entries: readonly Entry[]): string {
-  const isDocument = (e: Entry) => e.kind === 'doc' && (e.status < 300 || e.status >= 400)
-  return entries.find(isDocument)?.url ?? ''
+  return entries.find((e) => e.kind === 'doc' && !isRedirect(e))?.url ?? ''
 }
 
 function describePage(id: string, info: HarPage | undefined, entries: readonly Entry[]): Page {

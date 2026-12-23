@@ -193,16 +193,21 @@ describe('detectIssues', () => {
     expect(byId(checks, 'blocking').items.map((item) => item.entries[0]!.id)).toEqual([0, 100])
   })
 
-  it('follows redirect chains to the final response', () => {
-    const checks = detectIssues([
-      entry(0, { url: 'http://x.com/', status: 301, redirectURL: 'https://x.com/' }),
-      entry(1, { url: 'https://x.com/', status: 302, redirectURL: 'https://x.com/home' }),
-      entry(2, { url: 'https://x.com/home', status: 200 }),
+  it('lists redirects with the request they end at, the longest chain first', () => {
+    const { items } = byId(
+      detectIssues([
+        entry(0, { url: 'https://x.com/old', status: 301, redirectURL: '/new' }),
+        entry(1, { url: 'https://x.com/new' }),
+        entry(2, { url: 'http://x.com/', status: 301, redirectURL: 'https://x.com/' }),
+        entry(3, { url: 'https://x.com/', status: 302, redirectURL: 'https://x.com/home' }),
+        entry(4, { url: 'https://x.com/home' }),
+      ]),
+      'redirects',
+    )
+    expect(items.map((item) => [item.entries.map((e) => e.id), item.metric])).toEqual([
+      [[2, 3, 4], '2 hops'],
+      [[0, 1], '1 hop'],
     ])
-    const chain = byId(checks, 'redirects').items[0]!
-    expect(chain.entries.map((e) => e.id)).toEqual([0, 1, 2])
-    expect(chain.metric).toBe('2 hops')
-    expect(byId(checks, 'mixed').items).toHaveLength(1)
   })
 
   it('finds requests with a token that had expired', () => {
