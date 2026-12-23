@@ -41,14 +41,6 @@ export function MatchBadges({ locations }: { locations: MatchLocations | null })
   )
 }
 
-function decodeSafe(value: string) {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
-}
-
 /** The variables of a GraphQL request, or else the query parameters. */
 function paramsOf(entry: Entry): Array<[string, string]> {
   if (entry.operation) {
@@ -58,9 +50,7 @@ function paramsOf(entry: Entry): Array<[string, string]> {
         : [],
     )
   }
-  return URL.canParse(entry.url)
-    ? Array.from(new URL(entry.url).searchParams, ([key, value]) => [decodeSafe(key), decodeSafe(value)])
-    : []
+  return URL.canParse(entry.url) ? [...new URL(entry.url).searchParams] : []
 }
 
 function UrlPreview({ entry }: { entry: Entry }) {
