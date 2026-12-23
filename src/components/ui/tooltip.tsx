@@ -1,5 +1,5 @@
-import { Tooltip as TooltipPrimitive } from 'radix-ui'
-import type { ReactNode } from 'react'
+import { Slot, Tooltip as TooltipPrimitive } from 'radix-ui'
+import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { KbdCombo } from './kbd'
 
@@ -14,6 +14,17 @@ interface TooltipProps {
   children: ReactNode
 }
 
+/**
+ * Radix hands the trigger the tooltip's own `data-state`. Passed on, it would replace the state of
+ * the control inside, and with it the active/on/open styling of tabs, toggles and menu buttons.
+ */
+function TooltipAnchor({
+  'data-state': _tooltipState,
+  ...props
+}: ComponentProps<typeof Slot.Root> & { 'data-state'?: string }) {
+  return <Slot.Root {...props} />
+}
+
 export function Tooltip({
   content,
   shortcut,
@@ -25,7 +36,9 @@ export function Tooltip({
   if (!content) return children
   return (
     <TooltipPrimitive.Root>
-      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Trigger asChild>
+        <TooltipAnchor>{children}</TooltipAnchor>
+      </TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           side={side}
