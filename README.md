@@ -38,6 +38,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 
 - **Waterfall** — every phase for every request, with DOMContentLoaded and Load markers. Each page has a time scale of its own, so a short load stays readable in a long capture.
 - **Timeline** — per-domain lanes that show concurrency, below the pages that were open at the time.
+- **Zoom** — take a closer look at any part of the waterfall or timeline, down to a millisecond: drag across it (which also tells how long it took), scroll with `⌘/Ctrl`, pinch, or press `+` and `−`. `Z` or a double click zooms to one request. The rows follow to what is on the chart, and arrows show which way the other requests are.
 - **Overview** — for the whole capture or one page: totals, load times page by page, status and content-type breakdowns, a group-by pivot table, caching in the browser and on the CDN, compression, protocol and average-timing insights, slowest and largest requests.
 - **Issues** — automated checks for failed and interrupted requests, GraphQL errors, expired tokens, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
 - **Initiators** — the “who requested what” tree from `_initiator` data, the call stacks in it, or Referer headers.
@@ -127,6 +128,7 @@ src/
     pages/          What page headings share across views: fold and group buttons, menus
     captures/       The list of saved captures, renaming
     inspector/      Request detail panel, tabs and response viewer
+    zoom/           Zooming time charts: gestures, keys, time axis and buttons
     waterfall/ timeline/ overview/ issues/ initiators/ compare/ diff/
     command/ dialogs/ replay/ shortcuts/ entry-actions/ welcome/
   styles/           Tailwind entry + design tokens

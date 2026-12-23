@@ -1,5 +1,6 @@
 import type { EntryPair } from '@/har/compare'
 import type { InspectorTab } from '@/har/search'
+import type { Span } from '@/lib/time-scale'
 import { toggled } from '@/lib/toggled'
 import type { SavedCapture } from './library-slice'
 import type { SliceCreator } from './types'
@@ -87,6 +88,8 @@ export interface UiSlice {
   wrapLines: boolean
   lineNumbers: boolean
   scrollTop: number
+  /** The part that is shown of the time scales that aren't shown in full, by what they are for. */
+  zooms: Readonly<Record<string, Span>>
   dialog: DialogState
 
   setTheme: (theme: ThemePreference) => void
@@ -106,6 +109,8 @@ export interface UiSlice {
   setWrapLines: (enabled: boolean) => void
   setLineNumbers: (enabled: boolean) => void
   setScrollTop: (top: number) => void
+  /** Without a span the whole time scale is shown. */
+  setZoom: (scale: string, span: Span | null) => void
   openDialog: (dialog: OpenDialog) => void
   closeDialog: () => void
 }
@@ -126,6 +131,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   wrapLines: true,
   lineNumbers: true,
   scrollTop: 0,
+  zooms: {},
   dialog: { type: 'none' },
 
   setTheme: (theme) => set({ theme }),
@@ -144,6 +150,11 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   setWrapLines: (wrapLines) => set({ wrapLines }),
   setLineNumbers: (lineNumbers) => set({ lineNumbers }),
   setScrollTop: (scrollTop) => set({ scrollTop }),
+  setZoom: (scale, span) => {
+    const { [scale]: previous, ...others } = get().zooms
+    if (span) set({ zooms: { ...others, [scale]: span } })
+    else if (previous) set({ zooms: others })
+  },
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: { type: 'none' } }),
 })

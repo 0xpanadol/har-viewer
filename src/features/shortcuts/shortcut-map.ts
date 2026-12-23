@@ -54,6 +54,17 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Waterfall & timeline',
+    items: [
+      { keys: ['+', '/', '−'], label: 'Zoom in / out' },
+      { keys: [MOD, 'Scroll'], label: 'Zoom around the pointer' },
+      { keys: ['Drag'], label: 'Zoom to a stretch of time' },
+      { keys: ['Z'], label: 'Zoom to the selected request' },
+      { keys: ['←', '/', '→'], label: 'Move along' },
+      { keys: ['0'], label: 'Show everything' },
+    ],
+  },
+  {
     title: 'Comparing requests',
     items: [
       { keys: ['J', '/', 'K'], label: 'Next / previous request' },

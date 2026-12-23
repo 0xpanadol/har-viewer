@@ -87,9 +87,7 @@ export function TimeHistogram() {
       <div className="flex h-5 items-center gap-3 text-xs">
         <span className="font-medium">Requests over time</span>
         <Legend items={SERIES} className="hidden md:flex" />
-        <span className="ml-auto text-subtle-foreground">
-          {timeWindow ? null : 'Drag to zoom into a time range'}
-        </span>
+        <span className="ml-auto text-subtle-foreground">{timeWindow ? null : 'Drag to filter by time'}</span>
         {timeWindow && (
           <button
             type="button"

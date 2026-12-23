@@ -1,5 +1,7 @@
+import { spanOf } from '@/har/timings'
 import type { CaptureRange, Entry } from '@/har/types'
 import { groupBy } from '@/lib/group-by'
+import { clip, fractionOf, type TimeScale } from '@/lib/time-scale'
 
 export interface Lane {
   host: string
@@ -34,8 +36,50 @@ export function packLanes(entries: readonly Entry[]): Lane[] {
   const byStart = entries.toSorted((a, b) => a.startTime - b.startTime)
   return [...groupBy(byStart, (e) => e.host)].map(([host, list]) => ({
     host,
-    rows: packRows(list, (e) => ({ start: e.startTime, end: e.startTime + e.time })),
+    rows: packRows(list, spanOf),
     count: list.length,
     errors: list.filter((e) => !e.pending && (e.status >= 400 || e.status === 0)).length,
   }))
+}
+
+export type BarTone = 'ok' | 'warning' | 'critical'
+
+const toneOf = ({ status }: Entry): BarTone =>
+  status === 0 || status >= 500 ? 'critical' : status >= 400 ? 'warning' : 'ok'
+
+/** The bar of a request, in pixels. */
+export interface Bar {
+  entry: Entry
+  tone: BarTone
+  left: number
+  width: number
+}
+
+const MIN_BAR = 3
+
+/**
+ * Where the requests of a row go on a chart of this width. Of those that would look like one and the
+ * same bar only the first is there, unless it is the selected one: thousands can share a few pixels.
+ */
+export function placeBars(
+  row: readonly Entry[],
+  scale: TimeScale,
+  chartWidth: number,
+  selectedId: number | null,
+): Bar[] {
+  const bars: Bar[] = []
+  let last: Bar | undefined
+  for (const entry of row) {
+    const span = clip(scale, spanOf(entry))
+    if (!span) continue
+    const left = fractionOf(scale, span.start) * chartWidth
+    const width = Math.max(MIN_BAR, fractionOf(scale, span.end) * chartWidth - left)
+    const bar = { entry, tone: toneOf(entry), left, width }
+    const isSame =
+      last?.tone === bar.tone && left < last.left + 1 && left + width < last.left + last.width + 1
+    if (isSame && entry.id !== selectedId) continue
+    bars.push(bar)
+    last = bar
+  }
+  return bars
 }

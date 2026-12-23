@@ -13,12 +13,18 @@ export interface Placement {
 interface VirtualRows {
   /** The rows in and around the visible part. */
   items: VirtualItem[]
+  /** Those that are in view. */
+  inView: readonly ListRow[]
   /** Of all rows together, in pixels. */
   height: number
   /** Puts a row in its place. The heading of the page in view sticks to the top. */
   place: (item: VirtualItem) => Placement
   /** Has to run before the page of a heading is folded. */
   beforeFold: (heading: VirtualItem) => void
+  /** What is at a height on the screen. */
+  rowAt: (clientY: number) => ListRow | undefined
+  /** Scrolls to a row and puts it in the middle. */
+  scrollTo: (index: number) => void
 }
 
 /** Renders only the rows in view of a list of requests, and keeps the selected one among them. */
@@ -60,7 +66,8 @@ export function useVirtualRows(
       [headings],
     ),
   })
-  const stuck = headings.findLast((index) => index <= (virtualizer.range?.startIndex ?? 0))
+  const { startIndex, endIndex } = virtualizer.range ?? { startIndex: 0, endIndex: -1 }
+  const stuck = headings.findLast((index) => index <= startIndex)
 
   // When the selection moves, or a filter, sort, pin or grouping rearranges the rows. Not whenever
   // the rows change: a live capture adds some all the time while the user scrolls.
@@ -73,6 +80,7 @@ export function useVirtualRows(
 
   return {
     items: virtualizer.getVirtualItems(),
+    inView: rows.slice(startIndex, endIndex + 1),
     height: virtualizer.getTotalSize(),
     place: (item) =>
       item.index === stuck
@@ -86,5 +94,13 @@ export function useVirtualRows(
       const el = scrollRef.current
       if (el && el.scrollTop > heading.start) el.scrollTop = heading.start
     },
+    rowAt: (clientY) => {
+      const el = scrollRef.current
+      if (!el) return undefined
+      const top = clientY - el.getBoundingClientRect().top
+      const isStuck = stuck !== undefined && top < rowHeight
+      return rows[isStuck ? stuck : Math.floor((top + el.scrollTop) / rowHeight)]
+    },
+    scrollTo: (index) => virtualizer.scrollToIndex(index, { align: 'center' }),
   }
 }

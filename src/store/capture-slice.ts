@@ -83,6 +83,7 @@ const RESET_PER_FILE = {
   notes: {},
   collapsedPages: [],
   scrollTop: 0,
+  zooms: {},
   inspectorOpen: false,
 }
 

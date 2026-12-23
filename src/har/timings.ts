@@ -1,3 +1,4 @@
+import type { Span } from '@/lib/time-scale'
 import type { Entry } from './types'
 
 export type PhaseKey = 'blocked' | 'dns' | 'connect' | 'ssl' | 'send' | 'wait' | 'receive'
@@ -45,6 +46,12 @@ export interface PhaseSegment extends Phase {
   /** Offset from the start of the request, in ms. */
   offset: number
 }
+
+/** From when a request started until it was done. */
+export const spanOf = ({ startTime, time }: Pick<Entry, 'startTime' | 'time'>): Span => ({
+  start: startTime,
+  end: startTime + Math.max(0, time),
+})
 
 /**
  * Positive phases laid end to end. Note: per spec `connect` includes `ssl`, so ssl is

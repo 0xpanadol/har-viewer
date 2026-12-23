@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAgo, formatMoment, formatSpan } from './format'
+import { formatAgo, formatMoment, formatSpan, formatTick } from './format'
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
@@ -42,5 +42,21 @@ describe('formatMoment', () => {
     const now = new Date(2026, 11, 1).getTime()
     expect(formatMoment(new Date(2026, 1, 3, 14, 5).getTime(), now)).toMatch(/\D0?5\b/)
     expect(formatMoment(new Date(2025, 1, 3, 14, 5).getTime(), now)).toMatch(/2025/)
+  })
+})
+
+describe('formatTick', () => {
+  it.each([
+    [0, 200, '0'],
+    [400, 200, '400 ms'],
+    [12.4, 0.2, '12.4 ms'],
+    [2000, 500, '2.0 s'],
+    [12_340.2, 0.2, '12.3402 s'],
+    [20_000, 5000, '20 s'],
+    [120_000, 30_000, '2m 0s'],
+    [119_999.999999, 1000, '2m 0s'],
+    [63_450, 50, '1m 3.45s'],
+  ])('labels %d ms, with ticks %d ms apart', (ms, step, text) => {
+    expect(formatTick(ms, step)).toBe(text)
   })
 })

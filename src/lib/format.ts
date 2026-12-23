@@ -94,8 +94,19 @@ export function formatAgo(time: number, now = Date.now()): string {
 export const pluralize = (count: number, singular: string, plural = `${singular}s`) =>
   `${formatNumber(count)} ${count === 1 ? singular : plural}`
 
-/** Axis tick label: a bare "0" at the origin reads cleaner than "<1 ms". */
-export const formatTick = (ms: number) => (ms === 0 ? '0' : formatDuration(ms))
+/** How many decimals it takes to tell multiples of a round number apart. */
+const decimalsOf = (step: number) => Math.max(0, Math.ceil(-Math.log10(step) - 1e-6))
+
+/** The label of a tick, as exact as the distance to the next one needs it. */
+export function formatTick(ms: number, step: number): string {
+  if (ms === 0) return '0'
+  if (ms < 1000) return `${ms.toFixed(decimalsOf(step))} ms`
+  const digits = decimalsOf(step / 1000)
+  if (ms < 60_000) return `${(ms / 1000).toFixed(digits)} s`
+  // Without a rounding error that would make it "1m 60s".
+  const micros = Math.round(ms * 1000)
+  return `${Math.floor(micros / 6e7)}m ${((micros % 6e7) / 1e6).toFixed(digits)}s`
+}
 
 /** Drops the start of text whose end tells most, such as a path: "…/v1/users/heartbeat". */
 export function shortenStart(text: string, length: number): string {
