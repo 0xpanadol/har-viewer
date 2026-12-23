@@ -19,6 +19,9 @@ type EntryOverrides = {
   bodySize?: number
   transferSize?: number
   page?: string
+  error?: string
+  /** Fields that only some tools write. */
+  extra?: Partial<HarEntry>
 }
 
 /** Minimal valid HAR entry for tests; every field can be overridden. */
@@ -53,10 +56,12 @@ export function harEntry(o: EntryOverrides = {}): HarEntry {
       headersSize: 100,
       bodySize: o.bodySize ?? o.size ?? 1000,
       ...(o.transferSize === undefined ? {} : { _transferSize: o.transferSize }),
+      ...(o.error === undefined ? {} : { _error: o.error }),
     },
     timings: { blocked: 0, dns: -1, connect: -1, ssl: -1, send: 1, wait: o.wait ?? 50, receive: 10 },
     ...(o.page === undefined ? {} : { pageref: o.page }),
     ...(o.initiator ? { _initiator: { type: 'parser', url: o.initiator } } : {}),
+    ...o.extra,
   }
 }
 

@@ -28,6 +28,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['PgUp', '/', 'PgDn'], label: 'Jump 20 requests' },
       { keys: ['↵'], label: 'Open or close the inspector' },
       { keys: ['Esc'], label: 'Close inspector / clear selection' },
+      { keys: ['Shift', '←', '/', '→'], label: 'Resize a column (on its heading)' },
     ],
   },
   {

@@ -1,16 +1,26 @@
-import { ChevronDown, ChevronUp, Ellipsis, NotebookPen, Pin, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, CircleAlert, Ellipsis, NotebookPen, Pin, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CopyButton } from '@/components/copy-button'
 import { MethodLabel, StatusCode } from '@/components/http-labels'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip } from '@/components/ui/tooltip'
+import { isFromBrowser, type CacheResult } from '@/har/cache'
+import { explainFailure, shortReason } from '@/har/failure'
+import { protocolLabel } from '@/har/protocol'
 import type { Entry } from '@/har/types'
 import { cn } from '@/lib/cn'
 import { formatBytes, formatDuration } from '@/lib/format'
 import { moveSelection } from '@/services/navigation'
 import { useAppStore } from '@/store'
 import { EntryDropdownMenuContent } from '../entry-actions/entry-menus'
+
+const SOURCES: Partial<Record<CacheResult, string>> = {
+  memory: 'from memory cache',
+  disk: 'from disk cache',
+  worker: 'from service worker',
+  revalidated: 'not modified',
+}
 
 function Meta({ children }: { children: ReactNode }) {
   return <span className="whitespace-nowrap text-muted-foreground">{children}</span>
@@ -22,6 +32,8 @@ export function InspectorHeader({ entry }: { entry: Entry }) {
   const togglePinned = useAppStore((s) => s.togglePinned)
   const openDialog = useAppStore((s) => s.openDialog)
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen)
+  const protocol = protocolLabel(entry.httpVersion)
+  const explanation = explainFailure(entry.error)
 
   return (
     <header className="shrink-0 border-b px-4 pt-3 pb-3">
@@ -105,14 +117,27 @@ export function InspectorHeader({ entry }: { entry: Entry }) {
         </Meta>
         <Meta>
           <span className="text-foreground tabular">{formatBytes(entry.size)}</span>
-          {entry.transferSize >= 0 && entry.transferSize !== entry.size && (
-            <> · {formatBytes(entry.transferSize)} over the wire</>
+          {entry.cache && isFromBrowser(entry.cache) ? (
+            <> · {SOURCES[entry.cache]}</>
+          ) : (
+            entry.transferSize >= 0 &&
+            entry.transferSize !== entry.size && <> · {formatBytes(entry.transferSize)} over the wire</>
           )}
         </Meta>
         <Meta>{entry.type}</Meta>
-        {entry.httpVersion && <Meta>{entry.httpVersion}</Meta>}
+        {protocol && <Meta>{protocol}</Meta>}
         <Meta>#{entry.id + 1}</Meta>
       </div>
+
+      {entry.error && (
+        <div className="mt-3 flex items-start gap-2 rounded-md border border-danger/25 bg-danger/8 px-2.5 py-2 text-xs">
+          <CircleAlert className="mt-px size-3.5 shrink-0 text-danger" aria-hidden />
+          <p className="min-w-0 wrap-anywhere">
+            <span className="font-medium">{shortReason(entry.error)}</span>
+            {explanation && <span className="block text-muted-foreground">{explanation}</span>}
+          </p>
+        </div>
+      )}
 
       {note && (
         <button

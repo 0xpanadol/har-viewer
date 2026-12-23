@@ -1,52 +1,40 @@
 import { Columns3Cog } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenuNodes, type MenuNode } from '@/components/ui/menu-nodes'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store'
-import { COLUMNS } from './columns'
+import { buildColumnsMenu } from './column-menu'
+import type { ColumnLayout } from './columns'
 
-export function ColumnsMenu() {
-  const columns = useAppStore((s) => s.columns)
-  const toggleColumn = useAppStore((s) => s.toggleColumn)
-  const urlPreviews = useAppStore((s) => s.urlPreviews)
-  const setUrlPreviews = useAppStore((s) => s.setUrlPreviews)
+function ColumnsMenuItems({ layout }: { layout: ColumnLayout }) {
+  const state = useAppStore()
+  const nodes: MenuNode[] = [
+    ...buildColumnsMenu(state, layout),
+    { kind: 'separator', id: 'more' },
+    {
+      kind: 'checkbox',
+      id: 'previews',
+      label: 'URL preview on hover',
+      checked: state.urlPreviews,
+      onChange: state.setUrlPreviews,
+    },
+  ]
+  return <DropdownMenuNodes nodes={nodes} />
+}
 
+export function ColumnsMenu({ layout }: { layout: ColumnLayout }) {
   return (
     <DropdownMenu>
-      <Tooltip content="Table display">
+      <Tooltip content="Columns">
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="Table display options">
+          <Button variant="ghost" size="icon-sm" aria-label="Columns">
             <Columns3Cog />
           </Button>
         </DropdownMenuTrigger>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel>Columns</DropdownMenuLabel>
-        {COLUMNS.map((column) => (
-          <DropdownMenuCheckboxItem
-            key={column.id}
-            checked={columns[column.id]}
-            onCheckedChange={() => toggleColumn(column.id)}
-            onSelect={(e) => e.preventDefault()}
-          >
-            {column.label}
-          </DropdownMenuCheckboxItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuCheckboxItem
-          checked={urlPreviews}
-          onCheckedChange={setUrlPreviews}
-          onSelect={(e) => e.preventDefault()}
-        >
-          URL preview on hover
-        </DropdownMenuCheckboxItem>
+      <DropdownMenuContent align="end" className="w-60">
+        <ColumnsMenuItems layout={layout} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { captureStats, diffCaptures, diffGeneral, diffHeaders, diffQuery, hasChanged } from './compare'
 import { profilePerformance, summarize } from './metrics'
-import { buildInitiatorTree } from './initiators'
+import { buildInitiatorTree, initiatorDetail, initiatorLabel } from './initiators'
 import { detectIssues, type IssueCheck } from './issues'
 import {
   captureRange,
@@ -15,7 +15,7 @@ import {
 import { createSampleLog } from './sample'
 import { entry, harEntry } from './test-utils'
 import { phaseSegments } from './timings'
-import type { Entry } from './types'
+import type { Entry, HarEntry } from './types'
 import { validateHar } from './validate'
 
 describe('parse', () => {
@@ -147,6 +147,15 @@ describe('detectIssues', () => {
     expect(byId(checks, 'errors').items).toHaveLength(1)
     expect(byId(checks, 'ttfb').items[0]!.entries[0]!.id).toBe(1)
     expect(byId(checks, 'duplicates').items[0]!.metric).toBe('×2')
+  })
+
+  it('says why requests failed, and which responses broke off', () => {
+    const checks = detectIssues([
+      entry(0, { status: 0, error: 'net::ERR_CONNECTION_REFUSED' }),
+      entry(1, { status: 200, error: 'net::ERR_INCOMPLETE_CHUNKED_ENCODING' }),
+    ])
+    expect(byId(checks, 'errors').items.map((item) => item.metric)).toEqual(['ERR_CONNECTION_REFUSED'])
+    expect(byId(checks, 'interrupted').items.map((item) => item.entries[0]!.id)).toEqual([1])
   })
 
   it('looks at every page by itself for duplicates and render-blocking resources', () => {
@@ -315,6 +324,37 @@ describe('compare', () => {
   })
 })
 
+describe('initiators', () => {
+  const at = (url: string, lineNumber: number) => ({ url, lineNumber })
+  const by = (_initiator: HarEntry['_initiator']) =>
+    entry(0, {
+      extra: { _initiator },
+      requestHeaders: [{ name: 'Referer', value: 'https://x.com/home?tab=1' }],
+    })
+
+  it('names the code that made the request, also when that ran later on', () => {
+    const direct = by({
+      type: 'script',
+      stack: { callFrames: [at('', 1), at('https://x.com/js/app.js', 41)] },
+    })
+    expect(direct.initiator).toBe('https://x.com/js/app.js')
+    expect(initiatorLabel(direct)).toBe('app.js:42')
+    expect(initiatorDetail(direct)).toBe('https://x.com/js/app.js:42')
+
+    const later = by({
+      type: 'script',
+      stack: { callFrames: [null], parent: { callFrames: [at('https://x.com/', 9)] } },
+    })
+    expect(initiatorLabel(later)).toBe('x.com:10')
+  })
+
+  it('falls back to the page, and to how the request came about', () => {
+    expect(initiatorLabel(by(undefined))).toBe('home')
+    expect(initiatorLabel(entry(0, { extra: { _initiator: { type: 'preflight' } } }))).toBe('preflight')
+    expect(initiatorLabel(entry(0, { extra: { _initiator: { type: 'other' } } }))).toBe('')
+  })
+})
+
 describe('buildInitiatorTree', () => {
   it('nests requests under their initiator and never cycles', () => {
     const tree = buildInitiatorTree([
@@ -329,6 +369,19 @@ describe('buildInitiatorTree', () => {
   })
 })
 describe('profilePerformance', () => {
+  it('counts what the browser and the CDN had', () => {
+    const header = (value: string) => [{ name: 'cf-cache-status', value }]
+    const profile = profilePerformance([
+      entry(0, { extra: { _fromCache: 'disk' } }),
+      entry(1, { status: 304 }),
+      entry(2, { responseHeaders: header('HIT') }),
+      entry(3, { responseHeaders: header('MISS') }),
+      entry(4, { status: 0 }),
+    ])
+    expect(profile).toMatchObject({ cached: 1, revalidated: 1, fresh: 2, cdnHits: 1, cdnMisses: 1 })
+    expect(profile.cacheHitRatio).toBe(0.5)
+  })
+
   it('ignores pending entries for response-specific compression and cache metrics', () => {
     const pendingEntry = {
       ...entry(0, { status: 0 }),

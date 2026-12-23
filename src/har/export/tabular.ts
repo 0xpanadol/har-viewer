@@ -1,3 +1,4 @@
+import { CACHE_LABELS } from '../cache'
 import type { Page } from '../pages'
 import type { Entry, HarCookie, HarEntry } from '../types'
 
@@ -15,11 +16,16 @@ export function toCsv(entries: readonly Entry[], pages: readonly Page[] = []): s
     'URL',
     'Domain',
     'Status',
+    'Error',
     'Type',
     'Size (bytes)',
     'Transferred (bytes)',
     'Time (ms)',
     'Started',
+    'Protocol',
+    'Priority',
+    'Cache',
+    'Initiator',
     ...(titles ? ['Page'] : []),
   ]
   const rows = entries.map((e) => [
@@ -28,11 +34,16 @@ export function toCsv(entries: readonly Entry[], pages: readonly Page[] = []): s
     e.url,
     e.host,
     e.status,
+    e.error,
     e.type,
     Math.max(0, e.size),
     Math.max(0, e.transferSize),
     Math.round(e.time),
     e.raw.startedDateTime ?? '',
+    e.httpVersion,
+    e.priority,
+    e.cache && CACHE_LABELS[e.cache],
+    e.initiator,
     ...(titles ? [titles.get(e.page) ?? ''] : []),
   ])
   return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\n')

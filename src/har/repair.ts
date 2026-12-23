@@ -68,6 +68,14 @@ const pair =
 const pairs = list(pair())
 const cookies = list(pair({ domain: text, path: text, expires: text, sameSite: text }))
 
+/** Only as far as it matters, because there may be hundreds of calls. */
+const stack: Rule = (value) =>
+  object({ callFrames: (frames) => (Array.isArray(frames) ? frames : undefined), parent: stack })(value)
+
+const initiatorFields = object({ type: text, url: text, lineNumber: number, stack })
+/** Browsertime and sitespeed.io write no more than the URL. */
+const initiator: Rule = (value) => initiatorFields(typeof value === 'string' ? { url: value } : value)
+
 const entry = object({
   startedDateTime: text,
   time: number,
@@ -75,6 +83,10 @@ const entry = object({
   connection: text,
   pageref: text,
   _resourceType: text,
+  _priority: text,
+  _initialPriority: text,
+  _fromCache: text,
+  _fetchType: text,
   request: object({
     method: text,
     url: text,
@@ -99,6 +111,8 @@ const entry = object({
     headersSize: number,
     bodySize: number,
     _transferSize: number,
+    _error: text,
+    _failureText: text,
   }),
   timings: object({
     blocked: number,
@@ -109,7 +123,7 @@ const entry = object({
     wait: number,
     receive: number,
   }),
-  _initiator: object({ url: text }),
+  _initiator: initiator,
   _webSocketMessages: list((value) => {
     const message = object({ time: number, data: bodyText })(value)
     if (!isObject(message)) return undefined

@@ -19,6 +19,7 @@ const PREFERENCE_KEYS = [
   'theme',
   'sidebarOpen',
   'columns',
+  'columnWidths',
   'urlPreviews',
   'groupByPage',
   'diffLayout',

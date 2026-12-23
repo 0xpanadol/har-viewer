@@ -55,7 +55,31 @@ describe('repairEntry', () => {
     expect(repaired.response.content.text).toBe('{"a":[1]}')
     expect(entry).toEqual(before)
   })
+
+  it('takes an initiator that is only a URL, and drops a call stack that is none', () => {
+    const initiator = (value: unknown) => repairEntry(loose({ ...harEntry(), _initiator: value }))._initiator
+    expect(initiator('https://x.com/app.js')).toEqual({ url: 'https://x.com/app.js' })
+    expect(initiator({ type: 'script', stack: { callFrames: 'none', parent: 3 } })).toEqual({
+      type: 'script',
+      stack: {},
+    })
+  })
 })
+
+const SORT_COLUMNS: readonly SortColumn[] = [
+  'method',
+  'url',
+  'status',
+  'error',
+  'type',
+  'initiator',
+  'protocol',
+  'priority',
+  'cache',
+  'size',
+  'time',
+  'start',
+]
 
 /** Runs an entry list through everything the app derives from it. */
 function useEverywhere(log: HarLog) {
@@ -63,8 +87,7 @@ function useEverywhere(log: HarLog) {
   const raw = entries.map((e) => e.raw)
   for (const scope of ['url', 'headers', 'body', 'all'] as const)
     filterEntries(entries, { ...EMPTY_CRITERIA, query: 'a', scope })
-  for (const column of ['method', 'url', 'status', 'type', 'size', 'time', 'start'] satisfies SortColumn[])
-    sortEntries(entries, { column, direction: 'asc' })
+  for (const column of SORT_COLUMNS) sortEntries(entries, { column, direction: 'asc' })
   for (const by of ['domain', 'type', 'status'] as const) groupEntries(entries, by)
   for (const e of entries) {
     matchLocations(e, 'ab', false)

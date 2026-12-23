@@ -1,5 +1,7 @@
+import { isFromBrowser } from './cache'
 import { findHeader } from './headers'
 import { captureRange, entryStatusGroup, statusGroup } from './parse'
+import { protocolLabel } from './protocol'
 import { PHASES, phaseSegments, type PhaseKey } from './timings'
 import type { Entry, StatusGroup } from './types'
 
@@ -66,9 +68,17 @@ export function groupEntries(entries: readonly Entry[], by: GroupKey): GroupRow[
 }
 
 export interface PerformanceProfile {
+  /** Taken from a cache of the browser without asking the server. */
   cached: number
+  /** Taken from it after the server said that nothing had changed. */
+  revalidated: number
+  /** Sent in full by the server or a CDN. */
   fresh: number
+  /** How many of all of these the browser didn't have to download. */
   cacheHitRatio: number
+  /** Of those that a CDN or proxy said it had or missed. */
+  cdnHits: number
+  cdnMisses: number
   compressed: number
   uncompressed: number
   wireBytes: number
@@ -84,7 +94,10 @@ export interface PerformanceProfile {
 export function profilePerformance(entries: readonly Entry[]): PerformanceProfile {
   let completed = 0
   let cached = 0
+  let revalidated = 0
   let fresh = 0
+  let cdnHits = 0
+  let cdnMisses = 0
   let compressed = 0
   let uncompressed = 0
   let wireBytes = 0
@@ -100,7 +113,10 @@ export function profilePerformance(entries: readonly Entry[]): PerformanceProfil
     if (e.raw.connection) connections.add(e.raw.connection)
     if (!e.pending) {
       completed++
-      if (e.status === 304) cached++
+      if (e.cache === 'cdn-hit') cdnHits++
+      else if (e.cache === 'cdn-miss') cdnMisses++
+      if (e.cache === 'revalidated') revalidated++
+      else if (isFromBrowser(e.cache)) cached++
       else if (e.status >= 200 && e.status < 400) fresh++
       if (e.status >= 300 && e.status < 400 && e.status !== 304) redirects++
       const encoded = findHeader(e.raw.response?.headers, 'content-encoding')
@@ -120,15 +136,19 @@ export function profilePerformance(entries: readonly Entry[]): PerformanceProfil
         phaseTotals.set(seg.key, (phaseTotals.get(seg.key) ?? 0) + seg.duration)
     }
 
-    const version = (e.httpVersion || 'unknown').toLowerCase()
+    const version = protocolLabel(e.httpVersion) || 'unknown'
     versions.set(version, (versions.get(version) ?? 0) + 1)
   }
 
   const n = completed || 1
+  const served = cached + revalidated + fresh
   return {
     cached,
+    revalidated,
     fresh,
-    cacheHitRatio: cached + fresh ? cached / (cached + fresh) : 0,
+    cacheHitRatio: served ? (cached + revalidated) / served : 0,
+    cdnHits,
+    cdnMisses,
     compressed,
     uncompressed,
     wireBytes,

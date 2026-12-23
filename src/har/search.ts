@@ -1,4 +1,4 @@
-import { compileMatcher } from './filter'
+import { compileMatcher, summaryText } from './filter'
 import type { Entry } from './types'
 
 export interface MatchLocations {
@@ -20,7 +20,7 @@ export function matchLocations(entry: Entry, query: string, useRegex: boolean): 
   if (!test) return null
   const { request, response } = entry.raw
   return {
-    url: test(`${entry.method} ${entry.url} ${entry.status} ${entry.statusText} ${entry.type}`),
+    url: test(summaryText(entry)),
     headers: test(`${pairs(request?.headers)} ${pairs(response?.headers)}`),
     requestBody: test(`${request?.postData?.text ?? ''} ${pairs(request?.postData?.params)}`),
     responseBody: test(response?.content?.text ?? ''),

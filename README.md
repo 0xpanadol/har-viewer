@@ -15,6 +15,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 **Explore**
 
 - **Request table** — virtualized, sortable, with columns that adapt to the space available. Pinned requests float to the top; duplicates and notes are flagged inline.
+- **Columns** — add why a request failed, its initiator (`app.js:42`), protocol, priority, and which cache had it: memory, disk, a service worker or the CDN. Drag an edge to resize, double-click it to fit the content, or press `Shift` with `←` / `→` on a heading. Right-click the headings to sort, fit, hide and add.
 - **Grouped by page** — when a capture covers several page loads (_Preserve log_), requests are listed under the page they belong to, with its own DOMContentLoaded, Load and finish times. Pages fold away, can be ticked, exported or deleted as a whole, and `G` turns the grouping off.
 - **Kinds of requests** — Fetch/XHR, Doc, CSS, JS, Img and the rest, one click away as in browser dev tools. Works for captures from any browser: what the file doesn't say is worked out from its headers and content.
 - **Faceted filters** — page, status class, method, content type and domain with live counts, plus duration and size ranges with quick presets. Show only what you pick, or hide what's in the way (a tracker's domain, a polling URL) from the sidebar, a request's menu or the command palette.
@@ -28,14 +29,15 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Response viewer** — minified JavaScript, CSS, HTML, XML and JSON laid out to be read, or as it was sent. Blocks, elements and lists fold away, JSON shows the path of what you point at, and even a file of several megabytes opens in about a second. Line numbers, wrapping, image previews, copy and download.
 - **Find in request** — `⌘/Ctrl F` searches across the inspector with match count and next/previous navigation. Finds text in all of a response, also in what is folded away, and minified snippets in the formatted code.
 - **Timing breakdown** — each phase (queued, DNS, connect, TLS, send, TTFB, download) drawn where it happened.
+- **Why it failed** — the browser's error (`ERR_NAME_NOT_RESOLVED`, `ERR_BLOCKED_BY_CLIENT`) with what it means in plain words, for captures from Chrome, Edge, Safari, Playwright and mitmproxy.
 
 **Analyze**
 
 - **Waterfall** — every phase for every request, with DOMContentLoaded and Load markers. Each page has a time scale of its own, so a short load stays readable in a long capture.
 - **Timeline** — per-domain lanes that show concurrency, below the pages that were open at the time.
-- **Overview** — for the whole capture or one page: totals, load times page by page, status and content-type breakdowns, a group-by pivot table, caching, compression, protocol and average-timing insights, slowest and largest requests.
-- **Issues** — automated checks for failed requests, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
-- **Initiators** — the “who requested what” tree from `_initiator` data or Referer headers.
+- **Overview** — for the whole capture or one page: totals, load times page by page, status and content-type breakdowns, a group-by pivot table, caching in the browser and on the CDN, compression, protocol and average-timing insights, slowest and largest requests.
+- **Issues** — automated checks for failed and interrupted requests, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
+- **Initiators** — the “who requested what” tree from `_initiator` data, the call stacks in it, or Referer headers.
 - **Compare** — load a second HAR, or pick one of your recent captures, to see what broke, got fixed, faster, slower, added, removed or called more often, and which endpoints answer with something else. Open any of them to see exactly what, and step through the rest with `J` / `K`.
 - **Request diff** — two requests next to each other: status, query, headers, and the request and response body line by line, with the changed words marked. JSON, scripts, styles, markup, forms and GraphQL queries are laid out first, so minified files can be compared too; unchanged parts fold away and say where in the JSON you are. Pictures are shown side by side. Copy any difference as a patch.
 
@@ -102,7 +104,8 @@ HAR files can contain cookies and tokens — use **Sanitized HAR** export before
 src/
   app/              App root: session restore, theme, drag & drop, global shortcuts
   har/              Pure domain logic — parsing, pages, filtering, search, metrics, issues,
-    export/         compare, initiators, and exporters (HAR, CSV, Postman, snippets). Unit-tested.
+    export/         compare, initiators, failures, caching, and exporters (HAR, CSV, Postman, snippets).
+                    Unit-tested.
   store/            Zustand slices (capture, filters, selection, UI) + memoized selectors
   services/         Side effects: worker parsing, saved captures (IndexedDB), exports, replay, URL state
   workers/          Web Workers that parse HAR files, and format and color code
@@ -115,7 +118,7 @@ src/
   features/         One folder per product area:
     shell/          Header, view tabs, workspace layout, status bar, bulk-action bar
     filters/        Facet sidebar, kinds bar, search field, active-filter chips, saved views
-    requests/       Virtualized table, row cells, time histogram, column menu
+    requests/       Virtualized table, row cells, column widths and menus, time histogram
     pages/          What page headings share across views: fold and group buttons, menus
     captures/       The list of saved captures, renaming
     inspector/      Request detail panel, tabs and response viewer

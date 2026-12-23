@@ -1,7 +1,12 @@
+import { cacheResult } from './cache'
+import { failureReason } from './failure'
 import { findHeader } from './headers'
+import { initiatorUrl } from './initiators'
 import { requestKind } from './kind'
+import { priorityOf } from './priority'
 import { repairEntry, repairLog } from './repair'
 import type { CaptureRange, Entry, HarEntry, HarLog, StatusGroup } from './types'
+import { splitUrl } from './url'
 
 export class HarParseError extends Error {
   override name = 'HarParseError'
@@ -41,15 +46,6 @@ export function resourceType(entry: HarEntry): string {
   return mime.split('/').pop()?.split(';')[0]?.trim() || 'other'
 }
 
-export function splitUrl(url: string): { host: string; path: string } {
-  try {
-    const u = new URL(url)
-    return { host: u.host, path: u.pathname + u.search }
-  } catch {
-    return { host: '', path: url }
-  }
-}
-
 export function statusGroup(status: number): StatusGroup {
   if (!status || status < 100) return 'failed'
   return `${Math.min(5, Math.floor(status / 100))}xx` as StatusGroup
@@ -74,10 +70,6 @@ function transferSize(e: HarEntry): number {
   const headers = e.response?.headersSize ?? -1
   if (body < 0) return -1
   return body + Math.max(0, headers)
-}
-
-function initiatorOf(e: HarEntry): string {
-  return e._initiator?.url || findHeader(e.request?.headers, 'referer') || ''
 }
 
 function normalizeTimings(e: HarEntry): Entry['timings'] {
@@ -116,8 +108,11 @@ export function toEntry(source: HarEntry, id: number, pages?: ReadonlySet<string
     time: Math.max(0, raw.time || 0),
     startTime: Date.parse(raw.startedDateTime) || 0,
     timings: normalizeTimings(raw),
-    initiator: initiatorOf(raw),
+    initiator: initiatorUrl(raw),
     httpVersion: raw.response?.httpVersion || raw.request?.httpVersion || '',
+    priority: priorityOf(raw._priority),
+    cache: cacheResult(raw),
+    error: failureReason(raw),
   }
 }
 

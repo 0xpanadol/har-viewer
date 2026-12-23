@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { ContextMenu as Primitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 import { cn } from '@/lib/cn'
@@ -24,6 +24,23 @@ type ItemProps = ComponentProps<typeof Primitive.Item> & { variant?: 'default' |
 
 export function ContextMenuItem({ className, variant = 'default', ...props }: ItemProps) {
   return <Primitive.Item data-variant={variant} className={cn(menuItem, className)} {...props} />
+}
+
+export function ContextMenuCheckboxItem({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof Primitive.CheckboxItem>) {
+  return (
+    <Primitive.CheckboxItem className={cn(menuItem, 'pl-8', className)} {...props}>
+      <span className="absolute left-2 flex size-4 items-center justify-center">
+        <Primitive.ItemIndicator>
+          <Check className="text-foreground!" />
+        </Primitive.ItemIndicator>
+      </span>
+      {children}
+    </Primitive.CheckboxItem>
+  )
 }
 
 export function ContextMenuLabel({ className, ...props }: ComponentProps<typeof Primitive.Label>) {

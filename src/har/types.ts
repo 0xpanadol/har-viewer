@@ -1,4 +1,6 @@
+import type { CacheResult } from './cache'
 import type { RequestKind } from './kind'
+import type { Priority } from './priority'
 
 /* ─── HAR 1.2 spec (http://www.softwareishard.com/blog/har-12-spec/) ─── */
 
@@ -30,10 +32,33 @@ export interface HarEntry {
   connection?: string
   pageref?: string
   cache?: Record<string, unknown>
-  _initiator?: { type?: string; url?: string; lineNumber?: number }
+  _initiator?: HarInitiator
+  /** How urgent it was in the end, and at first. Chrome, Edge, Safari and Firefox. */
+  _priority?: string
+  _initialPriority?: string
+  /** Chrome and Edge: "memory" or "disk". */
+  _fromCache?: string
+  /** Safari: "Network Load", "Disk Cache" and so on. */
+  _fetchType?: string
   /** Chrome, Edge and Playwright: what the resource was requested as, e.g. xhr, script or document. */
   _resourceType?: string
   _webSocketMessages?: WebSocketMessage[]
+}
+
+export interface HarInitiator {
+  /** parser, script, preload, preflight, other… */
+  type?: string
+  url?: string
+  /** Counted from 0. */
+  lineNumber?: number
+  /** Which code made the request, when a script did. */
+  stack?: HarStack
+}
+
+export interface HarStack {
+  callFrames?: Array<{ functionName?: string; url?: string; lineNumber?: number } | null>
+  /** What called that code later on, such as a timer or a promise. */
+  parent?: HarStack
 }
 
 export interface WebSocketMessage {
@@ -67,6 +92,11 @@ export interface HarResponse {
   bodySize: number
   /** Chrome: bytes received, headers included. Set even when `bodySize` is unknown (HTTP/2 and HTTP/3). */
   _transferSize?: number
+  /** Why it failed. Playwright calls it `_failureText`. */
+  _error?: string
+  _failureText?: string
+  _fetchedViaServiceWorker?: boolean
+  _serviceWorkerResponseSource?: string
   _pending?: boolean
 }
 
@@ -137,8 +167,14 @@ export interface Entry {
   time: number
   startTime: number
   timings: Required<HarTimings>
+  /** The URL of what requested it: a page, a script, a stylesheet… Empty when that isn't known. */
   initiator: string
   httpVersion: string
+  priority: Priority | ''
+  /** Which cache it came from, or missed. Empty when none had to do with it. */
+  cache: CacheResult | ''
+  /** Why it failed. Also set when a response broke off, which leaves the status as it was. */
+  error: string
 }
 
 export type StatusGroup = 'pending' | '1xx' | '2xx' | '3xx' | '4xx' | '5xx' | 'failed'

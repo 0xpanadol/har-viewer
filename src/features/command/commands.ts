@@ -2,6 +2,7 @@ import {
   Bookmark,
   CircleAlert,
   Code,
+  Columns3,
   Download,
   Eye,
   EyeOff,
@@ -61,6 +62,7 @@ import {
 } from '@/store/selectors'
 import { diffPartner, openDiff, tickedPair } from '../diff/diff-partner'
 import { facetText, filterRequests, hide, showOnly } from '../filters/filter-actions'
+import { COLUMNS } from '../requests/columns'
 import { VIEWS } from '../shell/views'
 
 export interface Command {
@@ -396,6 +398,15 @@ export function buildCommands(state: AppState): CommandGroup[] {
         icon: Eye,
         run: () => store().setUrlPreviews(!state.urlPreviews),
       },
+      ...COLUMNS.filter(({ id }) => id !== 'url').map(({ id, label }) => ({
+        id: `p-column-${id}`,
+        label: `${state.columns[id] ? 'Hide' : 'Show'} column: ${label}`,
+        icon: Columns3,
+        run: () => {
+          store().setView('requests')
+          store().toggleColumn(id)
+        },
+      })),
       ...(pages.length > 1
         ? [
             {

@@ -1,4 +1,5 @@
 import { groupBy } from '@/lib/group-by'
+import { shortReason } from './failure'
 import { findHeader } from './headers'
 import type { Entry } from './types'
 
@@ -33,7 +34,13 @@ const single = (entry: Entry, metric: string): IssueItem => ({ entries: [entry],
 function httpErrors(entries: readonly Entry[]): IssueItem[] {
   return entries
     .filter((e) => !e.pending && (e.status >= 400 || e.status === 0))
-    .map((e) => single(e, ms(e.time)))
+    .map((e) => single(e, shortReason(e.error) || ms(e.time)))
+}
+
+function interrupted(entries: readonly Entry[]): IssueItem[] {
+  return entries
+    .filter((e) => e.error && e.status > 0 && e.status < 400)
+    .map((e) => single(e, shortReason(e.error)))
 }
 
 function slowTtfb(entries: readonly Entry[]): IssueItem[] {
@@ -151,6 +158,13 @@ const CHECKS: CheckDefinition[] = [
     run: mixedContent,
     description:
       'Plain HTTP requests on a page that also loads HTTPS resources. Browsers block or warn on these.',
+  },
+  {
+    id: 'interrupted',
+    title: 'Interrupted responses',
+    severity: 'warning',
+    run: interrupted,
+    description: 'The server answered, but the response broke off or was canceled before all of it arrived.',
   },
   {
     id: 'ttfb',

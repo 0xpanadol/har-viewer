@@ -38,6 +38,7 @@ export interface FilterSlice extends FilterCriteria {
   setTimeWindow: (window: [number, number] | null) => void
   applyCriteria: (criteria: Partial<FilterCriteria>) => void
   resetFilters: () => void
+  setSort: (sort: SortState) => void
   cycleSort: (column: SortColumn) => void
   saveView: (name: string) => void
   applyView: (id: string) => void
@@ -82,6 +83,7 @@ export const createFilterSlice: SliceCreator<FilterSlice> = (set, get) => ({
   applyCriteria: (criteria) => set(criteria),
   resetFilters: () => set({ ...EMPTY_CRITERIA }),
 
+  setSort: (sort) => set({ sort }),
   // asc → desc → unsorted (capture order)
   cycleSort: (column) => {
     const { sort } = get()

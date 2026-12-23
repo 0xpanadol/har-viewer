@@ -29,6 +29,10 @@ interface Spec {
   setCookies?: HarCookie[]
   connect?: boolean
   initiator?: string
+  /** At first and in the end, when that isn't what its type usually gets. */
+  priority?: readonly [initial: string, final: string]
+  fromCache?: 'memory' | 'disk'
+  error?: string
 }
 
 const ORIGIN = 'https://shop.example.com'
@@ -39,6 +43,13 @@ const START = Date.parse('2026-03-03T06:57:35.120Z')
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect width="120" height="40" rx="8" fill="#5b4fe0"/><text x="60" y="26" font-family="system-ui" font-size="16" font-weight="700" text-anchor="middle" fill="#fff">shop</text></svg>`
 
 const json = (value: unknown) => JSON.stringify(value)
+
+/** What Chrome gives each type of resource. */
+const PRIORITIES: ReadonlyArray<[RegExp, string]> = [
+  [/html|css|font/, 'VeryHigh'],
+  [/javascript|json/, 'High'],
+  [/./, 'Low'],
+]
 
 const PRODUCTS = Array.from({ length: 12 }, (_, i) => ({
   id: `prd_${(1000 + i * 37).toString(36)}`,
@@ -127,9 +138,10 @@ function specs(): Spec[] {
       mime: 'font/woff2',
       size: 98_220,
       at: 480,
-      wait: 58,
-      receive: 41,
+      wait: 3,
+      receive: 2,
       headers: [],
+      fromCache: 'disk',
       initiator: `${CDN}/assets/app.4f2a.css`,
     },
     {
@@ -245,6 +257,17 @@ function specs(): Spec[] {
       initiator: `${CDN}/assets/app.7d1e.js`,
     },
     {
+      url: 'https://cdn.example-ads.com/tag.js',
+      status: 0,
+      mime: '',
+      size: 0,
+      at: 1610,
+      wait: 0,
+      priority: ['Low', 'Low'],
+      error: 'net::ERR_BLOCKED_BY_CLIENT',
+      initiator: `${ORIGIN}/en-us/`,
+    },
+    {
       method: 'POST',
       url: 'https://events.example-analytics.io/v1/batch',
       mime: 'application/json',
@@ -300,6 +323,7 @@ function specs(): Spec[] {
     at: 1300,
     wait: 120,
     receive: 540,
+    priority: ['Low', 'High'],
     initiator: `${CDN}/assets/app.4f2a.css`,
   })
 
@@ -327,24 +351,31 @@ function buildEntry(spec: Spec, rand: () => number): HarEntry {
   const receive = spec.receive ?? Math.max(1, Math.round(spec.size / 60_000)) + Math.round(rand() * 3)
   const time = Math.max(0, blocked) + Math.max(0, dns) + Math.max(0, connect) + send + spec.wait + receive
   const url = new URL(spec.url)
+  const usual = PRIORITIES.find(([type]) => type.test(spec.mime))?.[1] ?? 'Low'
+  const [initialPriority, priority] = spec.priority ?? [usual, usual]
   const method = spec.method ?? 'GET'
   const compressed = /json|javascript|css|html/.test(spec.mime) && spec.size > 1024
 
-  const responseHeaders: HarNameValue[] = [
-    { name: 'content-type', value: spec.mime },
-    { name: 'date', value: new Date(START + spec.at).toUTCString() },
-    ...(compressed ? [{ name: 'content-encoding', value: 'br' }] : []),
-    ...(spec.headers ??
-      (/css|javascript|image|font/.test(spec.mime)
-        ? [{ name: 'cache-control', value: 'public, max-age=31536000, immutable' }]
-        : [])),
-    ...(spec.redirect ? [{ name: 'location', value: spec.redirect }] : []),
-    ...(spec.setCookies ?? []).map((c) => ({
-      name: 'set-cookie',
-      value: `${c.name}=${c.value}; Path=${c.path ?? '/'}`,
-    })),
-    { name: 'x-request-id', value: `req_${Math.floor(rand() * 1e12).toString(36)}` },
-  ]
+  const responseHeaders: HarNameValue[] = spec.error
+    ? []
+    : [
+        { name: 'content-type', value: spec.mime },
+        { name: 'date', value: new Date(START + spec.at).toUTCString() },
+        ...(compressed ? [{ name: 'content-encoding', value: 'br' }] : []),
+        ...(spec.headers ??
+          (/css|javascript|image|font/.test(spec.mime)
+            ? [{ name: 'cache-control', value: 'public, max-age=31536000, immutable' }]
+            : [])),
+        ...(spec.redirect ? [{ name: 'location', value: spec.redirect }] : []),
+        ...(spec.setCookies ?? []).map((c) => ({
+          name: 'set-cookie',
+          value: `${c.name}=${c.value}; Path=${c.path ?? '/'}`,
+        })),
+        ...(url.host === new URL(CDN).host
+          ? [{ name: 'cf-cache-status', value: status === 200 ? 'HIT' : 'MISS' }]
+          : []),
+        { name: 'x-request-id', value: `req_${Math.floor(rand() * 1e12).toString(36)}` },
+      ]
 
   const requestHeaders: HarNameValue[] = [
     { name: ':authority', value: url.host },
@@ -398,12 +429,17 @@ function buildEntry(spec: Spec, rand: () => number): HarEntry {
       },
       redirectURL: spec.redirect ?? '',
       headersSize: 320,
-      bodySize: compressed ? Math.round(spec.size * 0.28) : spec.size,
+      bodySize: spec.fromCache ? 0 : compressed ? Math.round(spec.size * 0.28) : spec.size,
+      ...(spec.fromCache ? { _transferSize: 0 } : {}),
+      ...(spec.error ? { _error: spec.error } : {}),
     },
     cache: {},
     timings: { blocked, dns, connect, ssl, send, wait: spec.wait, receive },
     serverIPAddress: `203.0.113.${10 + (url.host.length % 40)}`,
     connection: String(1000 + (url.host.length % 7)),
+    _initialPriority: initialPriority,
+    _priority: priority,
+    ...(spec.fromCache ? { _fromCache: spec.fromCache } : {}),
     _initiator: spec.initiator ? { type: 'parser', url: spec.initiator } : { type: 'other' },
   }
 }

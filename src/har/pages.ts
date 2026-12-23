@@ -1,6 +1,7 @@
 import { groupBy } from '@/lib/group-by'
-import { captureRange, splitUrl } from './parse'
+import { captureRange } from './parse'
 import type { CaptureRange, Entry, HarPage } from './types'
+import { splitUrl } from './url'
 
 /** One page load and what it took, or the requests that belong to none. */
 export interface Page {

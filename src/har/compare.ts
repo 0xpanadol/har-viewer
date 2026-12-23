@@ -1,5 +1,6 @@
 import { groupBy } from '@/lib/group-by'
 import { requestBodyText, responseBodyText } from './body'
+import { cacheDetail } from './cache'
 import { KIND_LABELS } from './kind'
 import { statusGroup } from './parse'
 import type { Entry, HarNameValue } from './types'
@@ -240,10 +241,13 @@ const GENERAL: ReadonlyArray<readonly [name: string, valueOf: (e: Entry) => stri
   // The query has fields of its own.
   ['URL', (e) => e.url.split('?')[0]],
   ['Status', (e) => (e.pending ? 'Pending' : e.status ? String(e.status) : 'Failed')],
+  ['Error', (e) => e.error],
   ['Redirects to', (e) => e.raw.response?.redirectURL],
   ['Content type', (e) => e.raw.response?.content?.mimeType],
   ['Requested as', (e) => KIND_LABELS[e.kind]],
   ['Protocol', (e) => e.httpVersion],
+  ['Priority', (e) => e.priority],
+  ['Served from', cacheDetail],
   ['Remote address', (e) => e.raw.serverIPAddress],
 ]
 

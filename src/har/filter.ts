@@ -1,8 +1,24 @@
+import { CACHE_LABELS } from './cache'
 import { FACET_KINDS, FACET_VALUES, type FacetKind } from './facets'
+import { initiatorLabel } from './initiators'
+import { PRIORITIES } from './priority'
+import { protocolLabel } from './protocol'
 import type { Entry } from './types'
 
 export type SearchScope = 'url' | 'headers' | 'body' | 'all'
-export type SortColumn = 'method' | 'url' | 'status' | 'type' | 'size' | 'time' | 'start'
+export type SortColumn =
+  | 'method'
+  | 'url'
+  | 'status'
+  | 'error'
+  | 'type'
+  | 'initiator'
+  | 'protocol'
+  | 'priority'
+  | 'cache'
+  | 'size'
+  | 'time'
+  | 'start'
 export type SortDirection = 'asc' | 'desc'
 
 export interface SortState {
@@ -79,6 +95,10 @@ export function isValidRegex(query: string): boolean {
 const joinPairs = (pairs: { name: string; value: string }[] | undefined) =>
   (pairs ?? []).map((p) => `${p.name}: ${p.value}`).join('\n')
 
+/** What the list says about a request, apart from its headers and bodies. */
+export const summaryText = (e: Entry): string =>
+  `${e.method} ${e.url} ${e.status} ${e.statusText} ${e.error} ${e.type}`
+
 const haystackCache = new WeakMap<Entry, Partial<Record<SearchScope, string>>>()
 
 /** Text searched for a scope. Cached per entry because building header/body text is costly. */
@@ -92,7 +112,7 @@ export function haystack(entry: Entry, scope: SearchScope): string {
   if (hit !== undefined) return hit
 
   const { request, response } = entry.raw
-  const url = `${entry.method} ${entry.url} ${entry.status} ${entry.statusText} ${entry.type}`
+  const url = summaryText(entry)
   const headers = `${joinPairs(request?.headers)}\n${joinPairs(response?.headers)}`
   const body = `${request?.postData?.text ?? ''}\n${response?.content?.text ?? ''}`
   const value =
@@ -143,22 +163,39 @@ export function applyTimeWindow(
   })
 }
 
-const COMPARATORS: Record<SortColumn, (a: Entry, b: Entry) => number> = {
-  method: (a, b) => a.method.localeCompare(b.method),
-  url: (a, b) => a.url.localeCompare(b.url),
-  status: (a, b) => a.status - b.status,
-  type: (a, b) => a.type.localeCompare(b.type),
-  size: (a, b) => a.size - b.size,
-  time: (a, b) => a.time - b.time,
-  start: (a, b) => a.startTime - b.startTime,
+const CACHES = Object.keys(CACHE_LABELS)
+
+/** What to sort by, or null when a request has nothing there. */
+const SORT_KEYS: Record<SortColumn, (e: Entry) => string | number | null> = {
+  method: (e) => e.method,
+  url: (e) => e.url,
+  status: (e) => e.status,
+  error: (e) => e.error || null,
+  type: (e) => e.type,
+  initiator: (e) => initiatorLabel(e) || null,
+  protocol: (e) => protocolLabel(e.httpVersion) || null,
+  priority: (e) => (e.priority ? PRIORITIES.indexOf(e.priority) : null),
+  cache: (e) => (e.cache ? CACHES.indexOf(e.cache) : null),
+  size: (e) => (e.size < 0 ? null : e.size),
+  time: (e) => e.time,
+  start: (e) => e.startTime,
 }
 
-export function sortEntries(entries: Entry[], sort: SortState): Entry[] {
-  if (!sort.column) return entries
-  const compare = COMPARATORS[sort.column]
-  const dir = sort.direction === 'asc' ? 1 : -1
+const { compare } = new Intl.Collator()
+
+export function sortEntries(entries: Entry[], { column, direction }: SortState): Entry[] {
+  if (!column) return entries
+  const keyOf = SORT_KEYS[column]
+  const dir = direction === 'asc' ? 1 : -1
   // Equal rows stay in capture order, because the sort is stable.
-  return entries.toSorted((a, b) => compare(a, b) * dir)
+  return entries
+    .map((entry) => ({ entry, key: keyOf(entry) }))
+    .toSorted(({ key: a }, { key: b }) => {
+      // Those with nothing there come last in either direction, so that a click shows the others.
+      if (a === null || b === null) return Number(a === null) - Number(b === null)
+      return dir * (typeof a === 'string' ? compare(a, b as string) : a - (b as number))
+    })
+    .map(({ entry }) => entry)
 }
 
 /** Pinned entries float to the top, keeping their relative order. */

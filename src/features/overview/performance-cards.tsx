@@ -54,19 +54,36 @@ export function TimingCard({ profile }: { profile: PerformanceProfile }) {
 }
 
 export function CachingCard({ profile }: { profile: PerformanceProfile }) {
+  const cdnAnswers = profile.cdnHits + profile.cdnMisses
   return (
     <Card title="Caching & compression">
       <div className="flex flex-col gap-3 p-4">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between text-xs">
-            <span className="text-muted-foreground">Cache hit ratio (304s)</span>
+            <span className="text-muted-foreground">Not downloaded again</span>
             <span className="text-base font-semibold tabular">{formatPercent(profile.cacheHitRatio, 1)}</span>
           </div>
           <Meter ratio={profile.cacheHitRatio} />
         </div>
         <div>
-          <Row label="Revalidated (304)" value={formatNumber(profile.cached)} />
-          <Row label="Fresh (2xx–3xx)" value={formatNumber(profile.fresh)} />
+          <Row
+            label="From the browser’s cache"
+            value={formatNumber(profile.cached)}
+            hint="From memory, disk or a service worker, without asking the server"
+          />
+          <Row
+            label="Revalidated (304)"
+            value={formatNumber(profile.revalidated)}
+            hint="The server said that what the browser had was still good"
+          />
+          <Row label="Downloaded (2xx–3xx)" value={formatNumber(profile.fresh)} />
+          {cdnAnswers > 0 && (
+            <Row
+              label="CDN cache hits"
+              value={`${formatNumber(profile.cdnHits)} of ${formatNumber(cdnAnswers)}`}
+              hint="Of the responses whose headers say whether a CDN or proxy had them"
+            />
+          )}
           <Row
             label="Compressed responses"
             value={`${formatNumber(profile.compressed)} of ${formatNumber(profile.compressed + profile.uncompressed)}`}

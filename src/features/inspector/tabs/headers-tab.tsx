@@ -1,7 +1,10 @@
 import { CopyButton } from '@/components/copy-button'
 import { KeyValueList, type KeyValue } from '@/components/key-value-list'
 import { Section } from '@/components/section'
+import { cacheDetail } from '@/har/cache'
+import { initiatorDetail } from '@/har/initiators'
 import { KIND_LABELS } from '@/har/kind'
+import { priorityDetail } from '@/har/priority'
 import type { Entry, HarNameValue } from '@/har/types'
 import { formatTimestamp } from '@/lib/format'
 import { useAppStore } from '@/store'
@@ -20,7 +23,11 @@ export function HeadersTab({ entry }: { entry: Entry }) {
     { name: 'Request URL', value: entry.url },
     { name: 'Request method', value: entry.method },
     { name: 'Status code', value: `${entry.status} ${entry.statusText}`.trim() },
+    ...(entry.error ? [{ name: 'Error', value: entry.error }] : []),
     { name: 'Requested as', value: KIND_LABELS[entry.kind] },
+    ...(entry.initiator ? [{ name: 'Initiator', value: initiatorDetail(entry) }] : []),
+    ...(entry.priority ? [{ name: 'Priority', value: priorityDetail(entry) }] : []),
+    ...(entry.cache ? [{ name: 'Served from', value: cacheDetail(entry) }] : []),
     ...(serverIPAddress ? [{ name: 'Remote address', value: serverIPAddress }] : []),
     ...(entry.httpVersion ? [{ name: 'Protocol', value: entry.httpVersion }] : []),
     ...(connection ? [{ name: 'Connection ID', value: connection }] : []),

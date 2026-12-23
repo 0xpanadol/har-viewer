@@ -1,5 +1,5 @@
 import { Radio, SearchX } from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -7,7 +7,6 @@ import { duplicateKey } from '@/har/issues'
 import { isHeading } from '@/har/pages'
 import { bestTabForMatch, cachedMatchLocations } from '@/har/search'
 import type { Entry } from '@/har/types'
-import { useElementWidth } from '@/hooks/use-element-size'
 import { useAppStore } from '@/store'
 import {
   selectCheckedSet,
@@ -24,7 +23,8 @@ import {
 import { idsBetween } from '@/store/selection-slice'
 import { EntryContextMenuContent } from '../entry-actions/entry-menus'
 import { PageContextMenuContent } from '../pages/page-menus'
-import { fitColumns, gridTemplate, ROW_HEIGHT } from './columns'
+import { TABLE_ID, tableStyle } from './column-sizing'
+import { ROW_HEIGHT, type ColumnLayout } from './columns'
 import { PageRow } from './page-row'
 import { RequestRow } from './request-row'
 import { TableHeader } from './table-header'
@@ -32,7 +32,13 @@ import { useVirtualRows } from './use-virtual-rows'
 
 type MenuTarget = { entryId: number } | { pageId: string }
 
-export function RequestTable() {
+interface RequestTableProps {
+  layout: ColumnLayout
+  /** Tells how much room there is for the columns. */
+  headerRef: RefObject<HTMLDivElement | null>
+}
+
+export function RequestTable({ layout, headerRef }: RequestTableProps) {
   const entries = useVisibleEntries()
   const rows = useAppStore(selectRows)
   const grouped = useAppStore(selectIsGrouped)
@@ -40,7 +46,6 @@ export function RequestTable() {
   const timeScale = useAppStore(selectTimeScale)
   const source = useAppStore((s) => s.source)
   const totalCount = useAppStore((s) => s.entries.length)
-  const preferredColumns = useAppStore((s) => s.columns)
   const selectedId = useAppStore((s) => s.selectedId)
   const checked = useAppStore(selectCheckedSet)
   const pinned = useAppStore(selectPinnedSet)
@@ -50,11 +55,7 @@ export function RequestTable() {
   const query = useAppStore((s) => s.query)
   const useRegex = useAppStore((s) => s.useRegex)
 
-  const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const width = useElementWidth(rootRef)
-  const columns = fitColumns(preferredColumns, width)
-  const template = gridTemplate(columns)
   /** The row a Shift-click extends from. By id, because sorting and filtering move rows around. */
   const anchorId = useRef<number | null>(null)
   const [menuTarget, setMenuTarget] = useState<MenuTarget | null>(null)
@@ -119,15 +120,16 @@ export function RequestTable() {
 
   return (
     <div
-      ref={rootRef}
+      id={TABLE_ID}
       role="grid"
       aria-rowcount={rows.length + 1}
       aria-label="Requests"
       className="@container flex min-h-0 flex-1 flex-col"
+      style={tableStyle(layout)}
     >
       <TableHeader
-        columns={columns}
-        template={template}
+        layout={layout}
+        headerRef={headerRef}
         allChecked={allChecked}
         someChecked={someChecked}
         onToggleAll={toggleAll}
@@ -159,7 +161,8 @@ export function RequestTable() {
             <div
               ref={scrollRef}
               onContextMenu={onContextMenu}
-              className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+              // The heading leaves the same room for a scrollbar, so that the columns line up.
+              className="relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto"
             >
               <div className="relative w-full" style={{ height }}>
                 {items.map((item) => {
@@ -184,8 +187,7 @@ export function RequestTable() {
                       entry={entry}
                       index={item.index}
                       offset={item.start}
-                      template={template}
-                      columns={columns}
+                      columns={layout.columns}
                       selected={entry.id === selectedId}
                       checked={checked.has(entry.id)}
                       pinned={pinned.has(entry.id)}

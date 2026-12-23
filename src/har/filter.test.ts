@@ -98,6 +98,11 @@ describe('filterEntries', () => {
     ).toEqual([1])
   })
 
+  it('finds requests by why they failed', () => {
+    const failed = [entry(0), entry(1, { status: 0, error: 'net::ERR_NAME_NOT_RESOLVED' })]
+    expect(filterEntries(failed, { ...EMPTY_CRITERIA, query: 'name_not' }).map((e) => e.id)).toEqual([1])
+  })
+
   it('treats an invalid regex as plain text instead of throwing', () => {
     expect(filterEntries(entries, { ...EMPTY_CRITERIA, query: 'api/(', useRegex: true })).toHaveLength(0)
     expect(filterEntries(entries, { ...EMPTY_CRITERIA, query: 'users|login', useRegex: true })).toHaveLength(
@@ -114,6 +119,25 @@ describe('compileMatcher', () => {
 })
 
 describe('sorting and pinning', () => {
+  it('puts requests that have nothing there last, in either direction', () => {
+    const failed = [
+      entry(0),
+      entry(1, { status: 0, error: 'net::ERR_FAILED' }),
+      entry(2, { status: 0, error: 'net::ERR_ABORTED' }),
+    ]
+    const ids = (direction: 'asc' | 'desc') =>
+      sortEntries(failed, { column: 'error', direction }).map((e) => e.id)
+    expect(ids('asc')).toEqual([2, 1, 0])
+    expect(ids('desc')).toEqual([1, 2, 0])
+  })
+
+  it('sorts priorities by how urgent they are, whatever the browser calls them', () => {
+    const recorded = ['High', 'VeryLow', 'Normal', undefined, 'VeryHigh', 'low']
+    const entries = recorded.map((_priority, id) => entry(id, { extra: { _priority } }))
+    const sorted = sortEntries(entries, { column: 'priority', direction: 'desc' })
+    expect(sorted.map((e) => e.priority)).toEqual(['Highest', 'High', 'Medium', 'Low', 'Lowest', ''])
+  })
+
   it('sorts with a stable id tiebreak', () => {
     const byTime = sortEntries(entries, { column: 'time', direction: 'desc' })
     expect(byTime.map((e) => e.id)).toEqual([3, 1, 0, 2])

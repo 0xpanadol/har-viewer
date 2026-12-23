@@ -103,7 +103,7 @@ describe('tabular exports', () => {
     const pages = pagesOf([{ id: 'a', title: 'Home' }, { id: 'b' }], entries)
     const lastCells = (csv: string) => csv.split('\n').map((line) => line.split(',').at(-1))
     expect(lastCells(toCsv(entries, pages))).toEqual(['Page', 'Home', 'Page 2', 'No page'])
-    expect(lastCells(toCsv(entries, pages.slice(0, 1)))[0]).toBe('Started')
+    expect(lastCells(toCsv(entries, pages.slice(0, 1)))[0]).toBe('Initiator')
   })
 
   it('de-duplicates cookies by domain and name', () => {

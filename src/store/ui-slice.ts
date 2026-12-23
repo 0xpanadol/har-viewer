@@ -11,13 +11,33 @@ export type ViewId = 'requests' | 'waterfall' | 'timeline' | 'overview' | 'issue
 /** Two texts next to each other, or changes below one another. */
 export type DiffLayout = 'split' | 'stacked'
 
-export type ColumnId = 'method' | 'url' | 'status' | 'type' | 'size' | 'time' | 'waterfall'
+export type ColumnId =
+  | 'method'
+  | 'url'
+  | 'status'
+  | 'error'
+  | 'type'
+  | 'initiator'
+  | 'protocol'
+  | 'priority'
+  | 'cache'
+  | 'size'
+  | 'time'
+  | 'waterfall'
+
+/** In px, of the columns that were made wider or narrower. */
+export type ColumnWidths = Partial<Record<ColumnId, number>>
 
 export const DEFAULT_COLUMNS: Record<ColumnId, boolean> = {
   method: true,
   url: true,
   status: true,
+  error: false,
   type: true,
+  initiator: false,
+  protocol: false,
+  priority: false,
+  cache: false,
   size: true,
   time: true,
   waterfall: true,
@@ -54,6 +74,7 @@ export interface UiSlice {
   inspectorTab: InspectorTab
   sidebarOpen: boolean
   columns: Record<ColumnId, boolean>
+  columnWidths: ColumnWidths
   urlPreviews: boolean
   /** Lists requests under the page they belong to, when a capture has more than one. */
   groupByPage: boolean
@@ -72,6 +93,8 @@ export interface UiSlice {
   setInspectorTab: (tab: InspectorTab) => void
   setSidebarOpen: (open: boolean) => void
   toggleColumn: (column: ColumnId) => void
+  /** Replaces all of them; an empty object gives every column its usual width. */
+  setColumnWidths: (widths: ColumnWidths) => void
   setUrlPreviews: (enabled: boolean) => void
   setGroupByPage: (enabled: boolean) => void
   togglePage: (id: string) => void
@@ -91,6 +114,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   inspectorTab: 'headers',
   sidebarOpen: true,
   columns: DEFAULT_COLUMNS,
+  columnWidths: {},
   urlPreviews: true,
   groupByPage: true,
   collapsedPages: [],
@@ -106,6 +130,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   setInspectorTab: (inspectorTab) => set({ inspectorTab }),
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
   toggleColumn: (column) => set({ columns: { ...get().columns, [column]: !get().columns[column] } }),
+  setColumnWidths: (columnWidths) => set({ columnWidths }),
   setUrlPreviews: (urlPreviews) => set({ urlPreviews }),
   setGroupByPage: (groupByPage) => set({ groupByPage }),
   togglePage: (id) => set({ collapsedPages: toggled(get().collapsedPages, id) }),
