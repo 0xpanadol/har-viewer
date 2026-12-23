@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAgo, formatMoment, formatSpan, formatTick } from './format'
+import { formatAgo, formatDuration, formatMoment, formatSpan, formatTick } from './format'
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
@@ -19,6 +19,24 @@ describe('formatAgo', () => {
     [800 * DAY, '2 years ago'],
   ])('puts %i ms into words', (passed, text) => {
     expect(formatAgo(0, passed)).toBe(text)
+  })
+})
+
+describe('formatDuration', () => {
+  it.each([
+    [null, '—'],
+    [-1, '—'],
+    [0.4, '<1 ms'],
+    [999.4, '999 ms'],
+    [999.6, '1.00 s'],
+    [9994, '9.99 s'],
+    [9999, '10.0 s'],
+    [59_940, '59.9 s'],
+    [59_960, '1m 0s'],
+    [119_400, '1m 59s'],
+    [119_600, '2m 0s'],
+  ])('writes %s ms as %s', (ms, text) => {
+    expect(formatDuration(ms)).toBe(text)
   })
 })
 

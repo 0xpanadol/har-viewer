@@ -11,11 +11,12 @@ export function formatBytes(bytes: number): string {
 export function formatDuration(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || ms < 0 || !Number.isFinite(ms)) return '—'
   if (ms < 1) return '<1 ms'
-  if (ms < 1000) return `${Math.round(ms)} ms`
-  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`
-  const minutes = Math.floor(ms / 60_000)
-  const seconds = Math.round((ms % 60_000) / 1000)
-  return `${minutes}m ${seconds}s`
+  // Up to where rounding would make it "1000 ms", "10.00 s", "60.0 s" or "1m 60s".
+  if (ms < 999.5) return `${Math.round(ms)} ms`
+  if (ms < 9995) return `${(ms / 1000).toFixed(2)} s`
+  if (ms < 59_950) return `${(ms / 1000).toFixed(1)} s`
+  const seconds = Math.round(ms / 1000)
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
 }
 
 /** Signed delta, e.g. "+120 ms" / "−1.2 KB". */
