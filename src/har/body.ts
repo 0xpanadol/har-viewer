@@ -55,7 +55,7 @@ export function requestBodyText({ raw: { request } }: Entry): string | undefined
   return (request?.bodySize ?? 0) > 0 ? undefined : ''
 }
 
-const isForm = (mimeType: string) => /x-www-form-urlencoded/i.test(mimeType)
+export const isForm = (mimeType: string) => /x-www-form-urlencoded/i.test(mimeType)
 
 interface LayoutOptions {
   mimeType: string

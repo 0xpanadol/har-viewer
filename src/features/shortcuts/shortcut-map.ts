@@ -46,6 +46,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Shift', 'Click'], label: 'Tick a range' },
       { keys: ['P'], label: 'Pin to top' },
       { keys: ['N'], label: 'Add a note' },
+      { keys: ['R'], label: 'Edit and resend' },
       { keys: ['Del'], label: 'Delete (ticked or selected)' },
     ],
   },

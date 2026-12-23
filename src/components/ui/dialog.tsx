@@ -11,17 +11,30 @@ export const DialogClose = Primitive.Close
 const overlay =
   'fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0'
 
-type ContentProps = ComponentProps<typeof Primitive.Content> & { hideClose?: boolean }
+interface ContentProps extends ComponentProps<typeof Primitive.Content> {
+  hideClose?: boolean
+  /** Takes up most of the window, and all of a phone's, for working in rather than answering. */
+  full?: boolean
+}
 
-export function DialogContent({ className, children, hideClose, ...props }: ContentProps) {
+function focusContent(e: Event) {
+  e.preventDefault()
+  ;(e.currentTarget as HTMLElement).focus()
+}
+
+export function DialogContent({ className, children, hideClose, full, ...props }: ContentProps) {
   return (
     <Primitive.Portal>
       <Primitive.Overlay className={overlay} />
       <Primitive.Content
         className={cn(
           'text-popover-foreground fixed top-[12vh] left-1/2 z-50 flex max-h-[80vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 flex-col overflow-hidden rounded-xl bg-popover shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]',
+          full &&
+            'top-[4vh] h-[92vh] max-h-none max-w-7xl max-sm:inset-0 max-sm:h-dvh max-sm:w-full max-sm:translate-x-0 max-sm:rounded-none',
           className,
         )}
+        // Focusing the first button would show its tooltip on top of what the dialog is opened for.
+        onOpenAutoFocus={full ? focusContent : undefined}
         {...props}
       >
         {children}

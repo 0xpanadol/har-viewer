@@ -43,7 +43,8 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Copy as** cURL, fetch, axios, Python requests, HTTPie, wget or PowerShell (properly shell-quoted).
 - **Export** HAR, sanitized HAR (credentials, cookies, secret-looking payloads and query params redacted), CSV, Postman collection, or cookies (Netscape `cookies.txt` / JSON) — for ticked rows or everything visible.
 - **Bulk actions** — tick rows (Shift-click for ranges) for export, diff or delete. Deletes are undoable.
-- **Notes & pins**, **replay** (subject to CORS), **merge** several HAR files into one timeline without losing them.
+- **Edit and resend** (`R`) — change the method, URL, query, headers or body of a request and send it, as often as it takes, next to what the original got. Forms and GraphQL queries are edited by field, parameters and headers can be switched off or pasted in bulk, any response can be compared with the original line by line, and the edited request copies as cURL, fetch and so on. What you don't touch is sent exactly as captured. Requests go out from your browser, so the server has to allow other sites (CORS), and nothing is sent until you press Send.
+- **Notes & pins**, **merge** several HAR files into one timeline without losing them.
 - **Command palette** (`⌘/Ctrl K`) for every action, plus full keyboard navigation (`?` lists shortcuts).
 
 **Under the hood**
@@ -114,7 +115,7 @@ src/
     requests/       Virtualized table, row cells, time histogram, column menu
     inspector/      Request detail panel, tabs and response viewer
     waterfall/ timeline/ overview/ issues/ initiators/ compare/ diff/
-    command/ dialogs/ shortcuts/ entry-actions/ welcome/
+    command/ dialogs/ replay/ shortcuts/ entry-actions/ welcome/
   styles/           Tailwind entry + design tokens
 ```
 
@@ -132,6 +133,7 @@ window.HAR_VIEWER_STREAM = { url: 'ws://localhost:8080/ws', label: 'mitmproxy' }
 window.HAR_VIEWER_HOST = {
   sourceLabel: 'mitmproxy',
   onReplay: async (entry, signal) => ({ status, statusText, headers, body, durationMs }),
+  acceptsEdits: true, // onReplay sends `entry.raw.request` as given; without this, the page sends edited requests
   onDelete: (ids) => {
     /* sync deletions to host */
   },
@@ -141,14 +143,14 @@ window.HAR_VIEWER_HOST = {
 **Stream protocol** (JSON messages over WebSocket):
 
 - **Server → Client**:
-  - `{ type: 'hello', label?, creator?: { name, version } }` — opens a live capture
+  - `{ type: 'hello', label?, creator?: { name, version }, acceptsEdits?: boolean }` — opens a live capture; `acceptsEdits` says that the server can send an edited request
   - `{ type: 'snapshot', entries: Array<{ id, entry }> }` — replaces all entries
   - `{ type: 'entries/add' | 'entries/update', entries: Array<{ id, entry }> }` — upserts entries (set `entry.response._pending = true` for in-flight requests)
   - `{ type: 'entries/remove', ids: number[] }` — removes entries
   - `{ type: 'ws/messages', id: number, messages: WebSocketMessage[] }` — appends WebSocket frames to an entry
-  - `{ type: 'replay/result', requestId, status, statusText, headers, body, bodyTruncated?, durationMs }` / `{ type: 'replay/error', requestId, message }`
+  - `{ type: 'replay/result', requestId, status, statusText, headers, body, bodyEncoding?: 'base64', bodyTruncated?, durationMs, waitMs?, redirectedTo? }` / `{ type: 'replay/error', requestId, message }`
 - **Client → Server**:
-  - `{ type: 'replay', requestId: string, id: number }`
+  - `{ type: 'replay', requestId: string, id: number, request?: HarRequest }` — `request` is the edited request to send in place of the captured one, only sent to servers with `acceptsEdits`
   - `{ type: 'delete', id: number }` — sent once per deleted request
 
 ## License

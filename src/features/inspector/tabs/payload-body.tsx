@@ -3,24 +3,9 @@ import { CodeBlock } from '@/components/code-block'
 import { Highlight } from '@/components/highlight'
 import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
+import { graphQlBody, type GraphQlBody } from '@/har/graphql'
 import { formatJson, parseJson, type JsonNode } from '@/har/json'
 import { formatBytes } from '@/lib/format'
-
-interface GraphQlBody {
-  query: string
-  operationName: string | undefined
-  variables: JsonNode | undefined
-}
-
-function asGraphQl(body: JsonNode): GraphQlBody | null {
-  if (body.type !== 'object') return null
-  const member = (key: string) => body.members.findLast((m) => m.key === key)?.value
-  const text = (node: JsonNode | undefined) =>
-    node?.type === 'string' ? (JSON.parse(node.source) as string) : undefined
-  const query = text(member('query'))
-  if (query === undefined) return null
-  return { query, operationName: text(member('operationName')), variables: member('variables') }
-}
 
 function GraphQl({ body, raw }: { body: GraphQlBody; raw: JsonNode }) {
   const { query, operationName, variables } = body
@@ -91,7 +76,7 @@ export function PayloadBody({ text, mimeType }: { text: string; mimeType: string
   const json = parseJson(text)
 
   if (json) {
-    const graphQl = asGraphQl(json)
+    const graphQl = graphQlBody(json)
     if (graphQl) return <GraphQl body={graphQl} raw={json} />
     return (
       <Section title="JSON body">

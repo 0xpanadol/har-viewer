@@ -1,6 +1,6 @@
-import { FileX } from 'lucide-react'
+import { FileX, Inbox } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
-import { detectLanguage } from '@/har/body'
+import { detectLanguage, isEmptyResponse } from '@/har/body'
 import { responseText } from '@/har/decode'
 import type { Entry } from '@/har/types'
 import { downloadResponseBody } from '@/services/entry-actions'
@@ -10,7 +10,9 @@ import { ResponseViewer } from '../response/response-viewer'
 export function ResponseTab({ entry }: { entry: Entry }) {
   const content = entry.raw.response?.content
   if (!content?.text) {
-    return (
+    return isEmptyResponse(entry) ? (
+      <EmptyState icon={<Inbox />} title="Empty response" description="The server sent no body." />
+    ) : (
       <EmptyState
         icon={<FileX />}
         title="No response body captured"

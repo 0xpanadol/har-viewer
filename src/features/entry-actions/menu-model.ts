@@ -12,7 +12,7 @@ import {
   NotebookPen,
   Pin,
   PinOff,
-  Play,
+  Send,
   ShieldCheck,
   SquareCheck,
   Trash,
@@ -69,7 +69,7 @@ export function buildEntryMenu(entry: Entry, state: AppState): MenuNode[] {
         kind: 'item' as const,
         id: format.id,
         label: format.label,
-        onSelect: () => copySnippet(entry, format),
+        onSelect: () => copySnippet(entry.raw, format),
       })),
     },
     {
@@ -193,8 +193,9 @@ export function buildEntryMenu(entry: Entry, state: AppState): MenuNode[] {
     {
       kind: 'item',
       id: 'replay',
-      label: 'Replay request…',
-      icon: Play,
+      label: 'Edit and resend…',
+      icon: Send,
+      shortcut: 'R',
       onSelect: () => store().openDialog({ type: 'replay', entryId: entry.id }),
     },
     {

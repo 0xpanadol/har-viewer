@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronDown, ChevronUp } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { MethodLabel, StatusCode, UrlText } from '@/components/http-labels'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip } from '@/components/ui/tooltip'
 import { compareCalls, diffDetails, hasChanged, type EntryPair } from '@/har/compare'
 import type { Entry } from '@/har/types'
+import { useDialog } from '@/hooks/use-dialog'
 import { useKeyPress } from '@/hooks/use-key-press'
 import { cn } from '@/lib/cn'
 import { formatBytes, formatDelta, formatDuration, formatNumber } from '@/lib/format'
@@ -85,16 +86,16 @@ function BodyTab({ value, differs, children }: { value: string; differs: boolean
   )
 }
 
-function DiffContent({ dialog }: { dialog: DiffDialogState }) {
+function DiffContent({ dialog, onClose }: { dialog: DiffDialogState; onClose: () => void }) {
   const openDialog = useAppStore((s) => s.openDialog)
   const [swapped, setSwapped] = useState(false)
   const [tab, setTab] = useState('overview')
 
-  const { pairs, index, captures } = dialog
+  const { pairs, index, captures, titles, back } = dialog
   const pair = pairs[index]!
   const [before, after]: EntryPair = swapped ? [pair[1], pair[0]] : pair
-  const [captureA = '', captureB = ''] = (swapped ? captures?.toReversed() : captures) ?? []
-  const names = [`${captureA} #${before.id + 1}`.trim(), `${captureB} #${after.id + 1}`.trim()] as const
+  const nameOf = (side: 0 | 1) => titles?.[side] ?? `${captures?.[side] ?? ''} #${pair[side].id + 1}`.trim()
+  const names = swapped ? ([nameOf(1), nameOf(0)] as const) : ([nameOf(0), nameOf(1)] as const)
 
   const groups = diffDetails([before, after])
   const fields = groups.flatMap((group) => group.fields)
@@ -109,6 +110,13 @@ function DiffContent({ dialog }: { dialog: DiffDialogState }) {
   return (
     <>
       <DialogHeader className="flex-row items-center gap-1 py-3">
+        {back && (
+          <Tooltip content="Back" shortcut={['Esc']} side="bottom">
+            <Button variant="ghost" size="icon-sm" className="-ml-2" aria-label="Back" onClick={onClose}>
+              <ArrowLeft />
+            </Button>
+          </Tooltip>
+        )}
         <div className="mr-auto min-w-0">
           <DialogTitle>Compare requests</DialogTitle>
           <DialogDescription className="sr-only">
@@ -199,24 +207,14 @@ function DiffContent({ dialog }: { dialog: DiffDialogState }) {
 
 /** Steps through pairs of requests, two of this capture or one of each when comparing captures. */
 export function DiffDialog() {
-  const dialog = useAppStore((s) => (s.dialog.type === 'diff' ? s.dialog : null))
+  const { open, shown } = useDialog('diff')
   const closeDialog = useAppStore((s) => s.closeDialog)
-  // Still there while the dialog fades out.
-  const [last, setLast] = useState(dialog)
-  if (dialog && dialog !== last) setLast(dialog)
+  const openDialog = useAppStore((s) => s.openDialog)
+  const onClose = () => (shown?.back ? openDialog(shown.back) : closeDialog())
 
   return (
-    <Dialog open={dialog !== null} onOpenChange={(open) => !open && closeDialog()}>
-      <DialogContent
-        // Not the first button: its tooltip would cover what the dialog is opened for.
-        onOpenAutoFocus={(e) => {
-          e.preventDefault()
-          ;(e.currentTarget as HTMLElement).focus()
-        }}
-        className="top-[4vh] h-[92vh] max-h-none max-w-7xl max-sm:inset-0 max-sm:h-dvh max-sm:w-full max-sm:translate-x-0 max-sm:rounded-none"
-      >
-        {last && <DiffContent dialog={last} />}
-      </DialogContent>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent full>{shown && <DiffContent dialog={shown} onClose={onClose} />}</DialogContent>
     </Dialog>
   )
 }

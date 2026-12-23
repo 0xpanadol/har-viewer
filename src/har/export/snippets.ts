@@ -1,7 +1,6 @@
+import { isDerivedHeader } from '../headers'
 import { survivesJsonParse } from '../json'
 import type { HarEntry } from '../types'
-
-const SKIPPED_HEADERS = new Set(['host', 'content-length', 'connection'])
 
 /** POSIX single-quote escaping: 'it'\''s' */
 export const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
@@ -18,8 +17,7 @@ interface RequestParts {
 function partsOf(raw: HarEntry): RequestParts {
   const request = raw.request
   const headers = (request?.headers ?? [])
-    .filter((h) => !SKIPPED_HEADERS.has(h.name.toLowerCase()) && !h.name.startsWith(':'))
-    .filter((h) => h.name.toLowerCase() !== 'cookie')
+    .filter((h) => !isDerivedHeader(h, request?.url ?? '') && h.name.toLowerCase() !== 'cookie')
     .map((h): [string, string] => [h.name, h.value])
   const fromCookies = (request?.cookies ?? []).map((c) => `${c.name}=${c.value}`).join('; ')
   const fromHeader = request?.headers?.find((h) => h.name.toLowerCase() === 'cookie')?.value ?? ''

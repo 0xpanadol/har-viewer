@@ -3,7 +3,7 @@ import { responseBytes, responseText } from '@/har/decode'
 import type { SnippetFormat } from '@/har/export/snippets'
 import { toCookieHeader } from '@/har/export/tabular'
 import { responseFileName } from '@/har/file-name'
-import type { Entry } from '@/har/types'
+import type { Entry, HarEntry } from '@/har/types'
 import { copyText } from '@/lib/clipboard'
 import { downloadBlob } from '@/lib/download'
 import { pluralize } from '@/lib/format'
@@ -13,8 +13,8 @@ import { hostHooks, isStreamConnected, streamDelete } from './stream'
 
 export const copyUrl = (entry: Entry) => copyText(entry.url, 'URL copied')
 
-export const copySnippet = (entry: Entry, format: SnippetFormat) =>
-  copyText(format.build(entry.raw), `Copied as ${format.label}`)
+export const copySnippet = (raw: HarEntry, format: SnippetFormat) =>
+  copyText(format.build(raw), `Copied as ${format.label}`)
 
 export function copyResponseBody(entry: Entry) {
   const body = responseText(entry.raw.response?.content)

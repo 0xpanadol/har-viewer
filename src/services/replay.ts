@@ -1,86 +1,133 @@
-import type { Entry } from '@/har/types'
-import { hostHooks, isStreamConnected, streamReplay } from './stream'
+import { isBinary } from '@/har/body'
+import { bytesToBase64 } from '@/har/decode'
+import { headerError, isSetByBrowser } from '@/har/headers'
+import { toEntry } from '@/har/parse'
+import type { ReplayResult } from '@/har/replay'
+import type { Entry, HarRequest } from '@/har/types'
+import { hostHooks, isStreamConnected, streamAcceptsEdits, streamReplay } from './stream'
 
-export interface ReplayResult {
-  status: number
-  statusText: string
-  headers: Array<[string, string]>
-  body: string
-  durationMs: number
+export type Sender = 'host' | 'stream' | 'page'
+
+/** What sends a request again. A host or server that can't be given another one leaves that to this page. */
+export function senderOf(edited: boolean): Sender {
+  const host = hostHooks()
+  if (host?.onReplay && (!edited || host.acceptsEdits)) return 'host'
+  if (isStreamConnected() && (!edited || streamAcceptsEdits())) return 'stream'
+  return 'page'
 }
 
-/** Headers the browser forbids or computes itself; sending them makes fetch() throw or lie. */
-const FORBIDDEN = new Set([
-  'host',
-  'content-length',
-  'connection',
-  'accept-encoding',
-  'cookie',
-  'origin',
-  'referer',
-  'user-agent',
-  'sec-fetch-site',
-  'sec-fetch-mode',
-  'sec-fetch-dest',
-  'sec-fetch-user',
-])
+/** The body of a request sent from this page. Browsers refuse to send one with GET and HEAD. */
+export const pageSendsBody = (method: string) => !/^(?:GET|HEAD)$/i.test(method)
 
-const BODY_LIMIT = 200_000
+interface Body {
+  bytes: Uint8Array<ArrayBuffer>
+  complete: boolean
+}
 
-const methodOf = (entry: Entry) => entry.raw.request?.method || 'GET'
+/** Reads what there is: a stream can go on forever, and stopping one keeps what already arrived. */
+async function readBody(response: Response): Promise<Body> {
+  const chunks: Array<Uint8Array<ArrayBuffer>> = []
+  let complete = false
+  try {
+    const reader = response.body?.getReader()
+    for (;;) {
+      const chunk = await reader?.read()
+      if (!chunk || chunk.done) break
+      chunks.push(chunk.value)
+    }
+    complete = true
+  } catch {
+    /* stopped, or the connection broke off */
+  }
+  return { bytes: new Uint8Array(await new Blob(chunks).arrayBuffer()), complete }
+}
 
-/** These only read, by definition. Sending anything else a second time can change data. */
-const READ_ONLY = new Set(['GET', 'HEAD', 'OPTIONS'])
-export const isReadOnly = (entry: Entry) => READ_ONLY.has(methodOf(entry).toUpperCase())
-
-/** The body a replay sends. The browser refuses to send one with GET and HEAD. */
-export const replayBody = (entry: Entry): string | undefined =>
-  /^(get|head)$/i.test(methodOf(entry)) ? undefined : entry.raw.request?.postData?.text
-
-/**
- * Re-issues the request from this page. Cross-origin requests only succeed when the
- * server allows CORS for this origin; cookies are never sent.
- */
-export async function replayRequest(entry: Entry, signal?: AbortSignal): Promise<ReplayResult> {
-  const headers = new Headers()
-  for (const h of entry.raw.request?.headers ?? []) {
-    const name = h.name.toLowerCase()
-    if (name.startsWith(':') || name.startsWith('sec-ch-') || FORBIDDEN.has(name)) continue
+/** Bytes as text in the encoding the server names, or as base64 when they aren't text. */
+function decodeBody({ bytes, complete }: Body, type: string): Pick<ReplayResult, 'body' | 'bodyEncoding'> {
+  const charset = /charset="?([^\s;"]+)/i.exec(type)?.[1]
+  for (const label of charset ? [charset, 'utf-8'] : ['utf-8']) {
     try {
-      headers.set(h.name, h.value)
+      const body = new TextDecoder(label, { fatal: true }).decode(bytes, { stream: !complete })
+      if (!isBinary(body)) return { body }
     } catch {
-      /* invalid header name/value for fetch — skip */
+      /* not in this encoding, or not one that browsers know */
     }
   }
+  return { body: bytesToBase64(bytes), bodyEncoding: 'base64' }
+}
 
+interface PageOptions {
+  signal?: AbortSignal
+  /** Sends the cookies this browser has for the server, if the server and the browser allow it. */
+  withCookies?: boolean
+}
+
+/** Sends a request from this page, which other sites only answer when they allow it (CORS). */
+export async function sendFromPage(
+  { method, url, headers, postData }: HarRequest,
+  { signal, withCookies = false }: PageOptions = {},
+): Promise<ReplayResult> {
+  const sent = new Headers()
+  for (const header of headers) {
+    if (!isSetByBrowser(header.name) && !headerError(header)) sent.append(header.name, header.value)
+  }
   const started = performance.now()
-  const response = await fetch(entry.url, {
-    method: methodOf(entry),
-    headers,
-    body: replayBody(entry),
+  const response = await fetch(url, {
+    method,
+    headers: sent,
+    // As bytes: the browser would add a content type to text that has none.
+    body: postData?.text && pageSendsBody(method) ? new TextEncoder().encode(postData.text) : undefined,
     mode: 'cors',
-    credentials: 'omit',
+    credentials: withCookies ? 'include' : 'omit',
+    // An answer from the browser's cache would say nothing about the server.
+    cache: 'no-store',
     signal,
   })
-  const text = await response.text()
+  const waitMs = performance.now() - started
+  const body = await readBody(response)
   return {
     status: response.status,
     statusText: response.statusText,
     headers: [...response.headers],
-    body:
-      text.length > BODY_LIMIT
-        ? `${text.slice(0, BODY_LIMIT)}\n\n… truncated (${text.length.toLocaleString()} chars)`
-        : text,
+    ...decodeBody(body, response.headers.get('content-type') ?? ''),
+    bodyTruncated: !body.complete,
     durationMs: performance.now() - started,
+    waitMs,
+    redirectedTo: response.redirected ? response.url : undefined,
+    fromPage: true,
+    headersHidden: response.type === 'cors',
   }
 }
 
-/** Whether this page sends the request itself, rather than the host app or the stream's server. */
-export const replaysFromPage = () => !hostHooks()?.onReplay && !isStreamConnected()
+interface Replay extends PageOptions {
+  /** The captured request. */
+  entry: Entry
+  /** What to send. */
+  request: HarRequest
+  /** Whether that is anything else than what was captured. */
+  edited: boolean
+}
 
-/** Replays via host hook or live stream when connected, else from this page. */
-export function replayEntry(entry: Entry, signal?: AbortSignal): Promise<ReplayResult> {
-  const onReplay = hostHooks()?.onReplay
-  if (onReplay) return onReplay(entry, signal)
-  return isStreamConnected() ? streamReplay(entry.id, signal) : replayRequest(entry, signal)
+export function replay({ entry, request, edited, ...options }: Replay): Promise<ReplayResult> {
+  const { signal } = options
+  switch (senderOf(edited)) {
+    case 'host':
+      return hostHooks()!.onReplay!(edited ? toEntry({ ...entry.raw, request }, entry.id) : entry, signal)
+    case 'stream':
+      return streamReplay(entry.id, { edited: edited ? request : undefined, signal })
+    case 'page':
+      return sendFromPage(request, options)
+  }
+}
+
+const LOCAL_HOST = /^(?:localhost|.+\.localhost|127\..+|\[::1\])$/
+
+/** Browsers only tell a page that a request failed, not why. This is the most likely reason. */
+export function likelyCause({ method, url }: HarRequest): string {
+  if (/^(?:CONNECT|TRACE|TRACK)$/i.test(method)) return `Browsers don’t let a page send ${method}.`
+  const { protocol, hostname } = new URL(url)
+  if (location.protocol === 'https:' && protocol === 'http:' && !LOCAL_HOST.test(hostname)) {
+    return 'This page is on https, and browsers block requests from there to plain http addresses.'
+  }
+  return 'Browsers only let a page call servers that allow other sites (CORS), and don’t say more than that. The request may have reached the server all the same.'
 }

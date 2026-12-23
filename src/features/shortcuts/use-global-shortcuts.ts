@@ -142,6 +142,9 @@ function handleKey(e: KeyboardEvent): boolean {
     case 'n':
       s.openDialog({ type: 'note', entryId: selected })
       return true
+    case 'r':
+      s.openDialog({ type: 'replay', entryId: selected })
+      return true
   }
   return false
 }

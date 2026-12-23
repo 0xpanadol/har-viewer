@@ -1,7 +1,7 @@
-import type { Entry, WebSocketMessage } from '@/har/types'
+import type { ReplayResult } from '@/har/replay'
+import type { Entry, HarRequest, WebSocketMessage } from '@/har/types'
 import { useAppStore } from '@/store'
 import type { LiveEntry } from '@/store/capture-slice'
-import type { ReplayResult } from './replay'
 import { applyCriteriaFromHash } from './url-state'
 
 export interface StreamConfig {
@@ -12,6 +12,8 @@ export interface StreamConfig {
 export interface HostHooks {
   sourceLabel?: string
   onReplay?: (entry: Entry, signal?: AbortSignal) => Promise<ReplayResult>
+  /** Whether `onReplay` sends the entry it is given, rather than looking the request up by its id. */
+  acceptsEdits?: boolean
   onDelete?: (ids: readonly number[]) => void
 }
 
@@ -30,28 +32,26 @@ interface PendingReplayEntry {
 }
 
 type ServerMessage =
-  | { type: 'hello'; creator?: { name: string; version: string }; label?: string }
+  | {
+      type: 'hello'
+      creator?: { name: string; version: string }
+      label?: string
+      /** Whether a replay can come with a request to send instead of the captured one. */
+      acceptsEdits?: boolean
+    }
   | { type: 'snapshot'; entries: LiveEntry[] }
   | { type: 'entries/add'; entries: LiveEntry[] }
   | { type: 'entries/update'; entries: LiveEntry[] }
   | { type: 'entries/remove'; ids: number[] }
   | { type: 'ws/messages'; id: number; messages: WebSocketMessage[] }
-  | {
-      type: 'replay/result'
-      requestId: string
-      status: number
-      statusText: string
-      headers: Array<[string, string]>
-      body: string
-      bodyTruncated?: boolean
-      durationMs: number
-    }
+  | ({ type: 'replay/result'; requestId: string } & ReplayResult)
   | { type: 'replay/error'; requestId: string; message: string }
 
 let socket: WebSocket | null = null
 let retryTimer: number | null = null
 let attempt = 0
 let intentionalClose = false
+let acceptsEdits = false
 let frame: number | null = null
 let queue: LiveEntry[] = []
 const pendingReplays = new Map<string, PendingReplayEntry>()
@@ -71,6 +71,9 @@ export function hostHooks(): HostHooks | undefined {
 export function defaultStreamLabel(): string {
   return hostHooks()?.sourceLabel || streamConfig()?.label || 'Live stream'
 }
+
+/** Servers that don't know about edits would send the captured request without a word. */
+export const streamAcceptsEdits = () => acceptsEdits
 
 export function isStreamConnected(): boolean {
   return socket !== null && socket.readyState === WebSocket.OPEN && useAppStore.getState().source === 'live'
@@ -108,6 +111,7 @@ function handle(msg: ServerMessage): void {
   const store = useAppStore.getState()
   switch (msg.type) {
     case 'hello': {
+      acceptsEdits = msg.acceptsEdits === true
       const firstCapture = store.log === null
       store.openLive({ label: msg.label || defaultStreamLabel(), creator: msg.creator })
       if (firstCapture) applyCriteriaFromHash()
@@ -142,14 +146,7 @@ function handle(msg: ServerMessage): void {
       if (msg.type === 'replay/error') {
         pending.reject(new Error(msg.message || 'Replay failed'))
       } else {
-        const body = msg.bodyTruncated ? `${msg.body}\n\n… truncated` : msg.body
-        pending.resolve({
-          status: msg.status,
-          statusText: msg.statusText,
-          headers: msg.headers,
-          body,
-          durationMs: msg.durationMs,
-        })
+        pending.resolve(msg)
       }
       break
     }
@@ -242,7 +239,11 @@ export function disconnectStream(): void {
   }
 }
 
-export function streamReplay(id: number, signal?: AbortSignal): Promise<ReplayResult> {
+/** Has the server send a captured request again or, given one, an edited request in its place. */
+export function streamReplay(
+  id: number,
+  { edited, signal }: { edited?: HarRequest; signal?: AbortSignal } = {},
+): Promise<ReplayResult> {
   if (!isStreamConnected() || !socket) {
     return Promise.reject(new Error('Not connected to live stream'))
   }
@@ -269,7 +270,7 @@ export function streamReplay(id: number, signal?: AbortSignal): Promise<ReplayRe
     signal?.addEventListener('abort', onAbort, { once: true })
 
     pendingReplays.set(requestId, { resolve, reject, timer, cleanup })
-    ws.send(JSON.stringify({ type: 'replay', id, requestId }))
+    ws.send(JSON.stringify({ type: 'replay', id, requestId, request: edited }))
   })
 }
 

@@ -22,8 +22,9 @@ export const DEFAULT_COLUMNS: Record<ColumnId, boolean> = {
 }
 
 /** Modal surfaces are mutually exclusive, so one discriminated union models them all. */
-export type DialogState =
-  | { type: 'none' }
+export type DialogState = { type: 'none' } | OpenDialog
+
+export type OpenDialog =
   | { type: 'palette' }
   | { type: 'shortcuts' }
   | { type: 'note'; entryId: number }
@@ -34,6 +35,10 @@ export type DialogState =
       index: number
       /** File names, when the two sides come from different captures. */
       captures?: readonly [before: string, after: string]
+      /** What to call the two sides, when their numbers don't tell them apart. */
+      titles?: readonly [before: string, after: string]
+      /** The dialog to return to. */
+      back?: OpenDialog
     }
   | { type: 'replay'; entryId: number }
   | { type: 'discard'; title: string; confirmLabel: string; alternative?: string; onConfirm: () => void }
@@ -59,7 +64,7 @@ export interface UiSlice {
   setUrlPreviews: (enabled: boolean) => void
   setDiffLayout: (layout: DiffLayout) => void
   setScrollTop: (top: number) => void
-  openDialog: (dialog: Exclude<DialogState, { type: 'none' }>) => void
+  openDialog: (dialog: OpenDialog) => void
   closeDialog: () => void
 }
 

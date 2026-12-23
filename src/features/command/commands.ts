@@ -17,7 +17,7 @@ import {
   NotebookPen,
   PanelLeft,
   Pin,
-  Play,
+  Send,
   Regex,
   RotateCcw,
   Save,
@@ -127,8 +127,10 @@ export function buildCommands(state: AppState): CommandGroup[] {
         },
         {
           id: 'req-replay',
-          label: 'Replay request…',
-          icon: Play,
+          label: 'Edit and resend request…',
+          icon: Send,
+          shortcut: ['R'],
+          keywords: ['replay', 'repeat'],
           run: () => store().openDialog({ type: 'replay', entryId: selected.id }),
         },
         ...(partner

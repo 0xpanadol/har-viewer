@@ -19,6 +19,13 @@ export function base64ToBytes(text: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  // In parts, because a call can't take millions of arguments.
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(binary)
+}
+
 /**
  * Returns a human-readable decoding of an opaque value (URL-encoded or base64/JSON),
  * or null when the value is already readable.

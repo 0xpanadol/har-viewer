@@ -78,11 +78,7 @@ function NoteForm({ entry, onDone }: { entry: Entry; onDone: () => void }) {
           Cancel
         </Button>
         <Button type="submit" variant="primary" size="sm">
-          Save{' '}
-          <KbdCombo
-            keys={[MOD, '↵']}
-            className="[&_kbd]:border-primary-foreground/25 [&_kbd]:bg-primary-foreground/15 [&_kbd]:text-primary-foreground"
-          />
+          Save <KbdCombo keys={[MOD, '↵']} onPrimary />
         </Button>
       </DialogFooter>
     </form>

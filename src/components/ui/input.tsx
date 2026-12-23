@@ -44,3 +44,27 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
     />
   )
 }
+
+interface GrowingInputProps extends Omit<ComponentProps<'textarea'>, 'value' | 'onChange'> {
+  value: string
+  onValueChange: (value: string) => void
+  /** Allows line breaks, typed with Shift+Enter. */
+  multiline?: boolean
+}
+
+/** A field for a single value that wraps and grows with it, where browsers support that. */
+export function GrowingInput({ className, multiline, onValueChange, ...props }: GrowingInputProps) {
+  return (
+    <textarea
+      rows={1}
+      spellCheck={false}
+      autoCapitalize="off"
+      autoComplete="off"
+      className={cn('field-sizing-content resize-none break-all', className)}
+      onChange={(e) =>
+        onValueChange(multiline ? e.target.value : e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))
+      }
+      {...props}
+    />
+  )
+}

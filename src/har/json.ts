@@ -107,6 +107,16 @@ export function parseJson(text: string): JsonNode | undefined {
   return readValid(text)
 }
 
+/** What the browser finds wrong with a text that should be JSON, or null. */
+export function jsonError(text: string): string | null {
+  try {
+    JSON.parse(text)
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
 /** Same layout as `JSON.stringify(value, null, indent)`; an indent of 0 puts it on one line. */
 export function formatJson(node: JsonNode, indent = 2): string {
   return write(node, indent, (source) => source)
