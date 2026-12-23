@@ -26,6 +26,14 @@ export interface SelectionSlice {
   removeNote: (id: number) => void
 }
 
+/** The rows from one to another, both included, in either direction; empty when one isn't listed. */
+export function idsBetween(rows: readonly { id: number }[], a: number, b: number): number[] {
+  const from = rows.findIndex((row) => row.id === a)
+  const to = rows.findIndex((row) => row.id === b)
+  if (from === -1 || to === -1) return []
+  return rows.slice(Math.min(from, to), Math.max(from, to) + 1).map((row) => row.id)
+}
+
 export const createSelectionSlice: SliceCreator<SelectionSlice> = (set, get) => ({
   selectedId: null,
   checkedIds: [],

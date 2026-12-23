@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Radio, SearchX } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -13,8 +13,10 @@ import {
   selectDuplicateKeys,
   selectEntryMap,
   selectPinnedSet,
+  useCriteria,
   useVisibleEntries,
 } from '@/store/selectors'
+import { idsBetween } from '@/store/selection-slice'
 import { EntryContextMenuContent } from '../entry-actions/entry-menus'
 import { fitColumns, gridTemplate, ROW_HEIGHT } from './columns'
 import { RequestRow } from './request-row'
@@ -31,15 +33,17 @@ export function RequestTable() {
   const notes = useAppStore((s) => s.notes)
   const duplicates = useAppStore(selectDuplicateKeys)
   const urlPreviews = useAppStore((s) => s.urlPreviews)
-  const query = useAppStore((s) => s.query)
-  const useRegex = useAppStore((s) => s.useRegex)
+  const criteria = useCriteria()
+  const { query, useRegex } = criteria
+  const sort = useAppStore((s) => s.sort)
   const range = useAppStore((s) => s.range)
 
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const width = useElementWidth(rootRef)
   const columns = useMemo(() => fitColumns(preferredColumns, width), [preferredColumns, width])
-  const anchorIndex = useRef<number | null>(null)
+  /** The row a Shift-click extends from. By id, because sorting and filtering move rows around. */
+  const anchorId = useRef<number | null>(null)
   const [menuEntryId, setMenuEntryId] = useState<number | null>(null)
   const menuEntry = useAppStore((s) =>
     menuEntryId === null ? undefined : selectEntryMap(s).get(menuEntryId),
@@ -73,12 +77,14 @@ export function RequestTable() {
     }
   }, [])
 
-  // Keep the selection visible when it moves via keyboard or from another view.
-  useEffect(() => {
+  // Keep the selection visible when it moves, or when a filter, sort or pin rearranges the rows.
+  // Not whenever the rows change: a live capture adds some all the time while the user scrolls.
+  const revealSelection = useEffectEvent(() => {
     if (selectedId === null) return
     const index = entries.findIndex((e) => e.id === selectedId)
     if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' })
-  }, [selectedId, entries, virtualizer])
+  })
+  useEffect(() => revealSelection(), [selectedId, criteria, sort, pinned])
 
   const onSelect = useCallback(
     (entry: Entry) => {
@@ -89,18 +95,13 @@ export function RequestTable() {
   )
 
   const onCheck = useCallback(
-    (entry: Entry, index: number, shiftKey: boolean) => {
+    (entry: Entry, shiftKey: boolean) => {
       const state = useAppStore.getState()
-      if (shiftKey && anchorIndex.current !== null) {
-        const [from, to] = [Math.min(anchorIndex.current, index), Math.max(anchorIndex.current, index)]
-        state.setChecked(
-          entries.slice(from, to + 1).map((e) => e.id),
-          true,
-        )
-      } else {
-        state.toggleChecked(entry.id)
-      }
-      anchorIndex.current = index
+      const range =
+        shiftKey && anchorId.current !== null ? idsBetween(entries, anchorId.current, entry.id) : []
+      if (range.length) state.setChecked(range, true)
+      else state.toggleChecked(entry.id)
+      anchorId.current = entry.id
     },
     [entries],
   )

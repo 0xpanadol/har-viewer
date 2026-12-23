@@ -26,7 +26,7 @@ export interface RowProps {
   captureStart: number
   captureDuration: number
   onSelect: (entry: Entry) => void
-  onCheck: (entry: Entry, index: number, shiftKey: boolean) => void
+  onCheck: (entry: Entry, shiftKey: boolean) => void
 }
 
 function timeTone(ms: number) {
@@ -68,7 +68,7 @@ export const RequestRow = memo(function RequestRow(props: RowProps) {
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             e.preventDefault()
-            onCheck(entry, index, e.shiftKey)
+            onCheck(entry, e.shiftKey)
           }}
           aria-label={`Select request ${entry.id + 1}`}
         />
