@@ -1,46 +1,40 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
+import { pick } from '@/lib/pick'
 import { createCaptureSlice } from './capture-slice'
 import { createFilterSlice } from './filter-slice'
 import { createSelectionSlice } from './selection-slice'
+import { pickSessionState, writeSessionState } from './session-state'
 import type { AppState } from './types'
 import { createUiSlice, DEFAULT_COLUMNS } from './ui-slice'
 
 export const STORAGE_KEY = 'har-viewer:state'
 
-/** What survives a reload. Capture data itself lives in IndexedDB (see services/session). */
-function persisted(s: AppState) {
+/** The id of the only session there was before every tab kept its own. */
+const FIRST_SESSION = 'current'
+
+/** Shared by every tab. What belongs to a capture is kept with it instead (see ./session-state). */
+const PREFERENCE_KEYS = ['theme', 'sidebarOpen', 'columns', 'urlPreviews', 'savedViews'] as const
+type Preferences = Pick<AppState, (typeof PREFERENCE_KEYS)[number]>
+
+/** Skips writes that change nothing, so a busy tab can't undo what another tab has just set. */
+function changesOnly(): StateStorage {
+  // Some web views leave it out instead of throwing. Without storage everything stays in memory.
+  const storage = localStorage as Storage | undefined
+  if (!storage) throw new Error('localStorage is not available')
+  let known: string | null = null
   return {
-    theme: s.theme,
-    view: s.view,
-    inspectorOpen: s.inspectorOpen,
-    inspectorTab: s.inspectorTab,
-    sidebarOpen: s.sidebarOpen,
-    columns: s.columns,
-    urlPreviews: s.urlPreviews,
-    scrollTop: s.scrollTop,
-    fileName: s.fileName,
-    query: s.query,
-    useRegex: s.useRegex,
-    negate: s.negate,
-    scope: s.scope,
-    methods: s.methods,
-    statuses: s.statuses,
-    types: s.types,
-    domains: s.domains,
-    minTime: s.minTime,
-    maxTime: s.maxTime,
-    minSize: s.minSize,
-    maxSize: s.maxSize,
-    timeWindow: s.timeWindow,
-    sort: s.sort,
-    savedViews: s.savedViews,
-    selectedId: s.selectedId,
-    checkedIds: s.checkedIds,
-    pinnedIds: s.pinnedIds,
-    notes: s.notes,
+    getItem: (key) => (known = storage.getItem(key)),
+    setItem: (key, value) => {
+      if (value === known) return
+      storage.setItem(key, value)
+      known = value
+    },
+    removeItem: (key) => storage.removeItem(key),
   }
 }
+
+let loaded = false
 
 export const useAppStore = create<AppState>()(
   persist(
@@ -52,15 +46,27 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 2,
-      storage: createJSONStorage(() => localStorage),
-      partialize: persisted,
+      version: 3,
+      storage: createJSONStorage(changesOnly),
+      partialize: (state): Preferences => pick(state, PREFERENCE_KEYS),
+      migrate: (stored, version) => {
+        const previous = stored as AppState
+        if (version === 2) writeSessionState(FIRST_SESSION, pickSessionState(previous))
+        return pick(previous, PREFERENCE_KEYS)
+      },
       merge: (stored, current) => {
-        const state = (stored ?? {}) as Partial<AppState>
-        return { ...current, ...state, columns: { ...DEFAULT_COLUMNS, ...state.columns } }
+        const next = { ...current, ...(stored as Partial<Preferences> | undefined) }
+        // Read again when another tab changes a preference; its sidebar shouldn't move this one's.
+        const sidebarOpen = loaded ? current.sidebarOpen : next.sidebarOpen
+        loaded = true
+        return { ...next, sidebarOpen, columns: { ...DEFAULT_COLUMNS, ...next.columns } }
       },
     },
   ),
 )
+
+// Stores the defaults on a first visit; otherwise the first change of anything would count as a new
+// preference in every open tab.
+useAppStore.setState({})
 
 export type { AppState } from './types'

@@ -7,13 +7,12 @@ import { formatBytes, pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
 import { disconnectStream } from './stream'
 import { parseHarFile } from './parser'
-import { clearSession, readSession, writeSession } from './session'
+import * as session from './session'
 import { applyCriteriaFromHash } from './url-state'
 
 const store = () => useAppStore.getState()
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
-const isQuotaError = (error: unknown) => error instanceof Error && error.name === 'QuotaExceededError'
 
 /** Shared by success and failure, so a retry replaces the earlier outcome instead of stacking. */
 const SAVE_TOAST_ID = 'session-save'
@@ -40,7 +39,7 @@ async function parseWithProgress(file: File): Promise<HarLog> {
 function reportFailedSave(error: unknown): void {
   // Nothing of this capture is stored yet, so all of it counts as unsaved.
   if (store().savedEntries === null) store().markSaved([])
-  const reason = isQuotaError(error)
+  const reason = session.isQuotaError(error)
     ? 'This site is out of browser storage.'
     : 'The browser refused to store it.'
   toast.error('Couldn’t save the session', {
@@ -55,10 +54,10 @@ export async function persistSession({ notify = false } = {}): Promise<void> {
   const { log, entries, fileName, source, savedEntries } = store()
   if (!log || source === 'live') return
   // First save of this capture: drop the previous one, or a failed write would restore it on reload.
-  // IndexedDB runs these in the order they are issued, so there is no need to wait.
-  if (savedEntries === null) void clearSession()
+  // Both run in the order they are asked for, so there is no need to wait.
+  if (savedEntries === null) void session.clearSession()
   try {
-    await writeSession({
+    await session.writeSession({
       fileName,
       log: withEntries(log, entries),
       ids: entries.map((e) => e.id),
@@ -150,15 +149,22 @@ export async function closeCapture(): Promise<void> {
   const wasLive = store().source === 'live'
   disconnectStream()
   store().closeCapture()
-  if (!wasLive) await clearSession()
+  if (!wasLive) await session.clearSession()
 }
 
-/** Restores the last session from IndexedDB; persisted UI state (filters, pins, notes) is kept. */
-export async function restoreSession(): Promise<void> {
-  const session = await readSession()
-  if (session) {
-    store().openCapture({ log: session.log, fileName: session.fileName, ids: session.ids, restore: true })
-  } else if (store().fileName) {
-    store().closeCapture()
-  }
+async function restore(): Promise<void> {
+  const saved = await session.restoreSession()
+  // A file dropped in the meantime wins.
+  if (!saved || store().log) return
+  const { log, fileName, ids, state, copied } = saved
+  store().openCapture({ log, fileName, ids, state })
+  applyCriteriaFromHash()
+  if (!copied) return
+  store().markSaved([])
+  void persistSession()
 }
+
+let restoring: Promise<void> | null = null
+
+/** Brings back this tab's session, once per page: asking again would find it already taken. */
+export const restoreSession = (): Promise<void> => (restoring ??= restore())

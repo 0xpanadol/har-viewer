@@ -1,6 +1,7 @@
 import { EMPTY_CRITERIA } from '@/har/filter'
 import { captureRange, growRange, toEntries, toEntry } from '@/har/parse'
 import type { CaptureRange, Entry, HarEntry, HarLog, WebSocketMessage } from '@/har/types'
+import type { SessionState } from './session-state'
 import type { SliceCreator } from './types'
 
 const UNDO_LIMIT = 20
@@ -22,8 +23,8 @@ export interface OpenCaptureInput {
   fileName: string
   /** Stable ids from a persisted session. */
   ids?: number[]
-  /** Restoring keeps the persisted selection and filters instead of resetting them. */
-  restore?: boolean
+  /** The filters, notes and so on of a restored session. A capture without one starts clean. */
+  state?: Partial<SessionState>
 }
 
 export type CaptureSource = 'file' | 'live'
@@ -89,7 +90,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
   live: null,
   setLoading: (loading) => set({ loading }),
 
-  openCapture: ({ log, fileName, ids, restore = false }) => {
+  openCapture: ({ log, fileName, ids, state }) => {
     const entries = toEntries(log, ids)
     set({
       source: 'file',
@@ -98,11 +99,14 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       fileName,
       entries,
       range: captureRange(entries),
-      savedEntries: restore ? entries : null,
+      savedEntries: state ? entries : null,
       undoStack: [],
       comparison: null,
       loading: null,
-      ...(restore ? {} : { ...RESET_PER_FILE, ...EMPTY_CRITERIA, view: 'requests' as const }),
+      ...RESET_PER_FILE,
+      ...EMPTY_CRITERIA,
+      view: 'requests',
+      ...state,
     })
   },
 

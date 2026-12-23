@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useFileDrop } from '@/hooks/use-file-drop'
+import { usePreferenceSync } from '@/hooks/use-preference-sync'
 import { useThemeEffect } from '@/hooks/use-theme'
 import { useUrlHashSync } from '@/hooks/use-url-sync'
 import { openFiles, restoreSession } from '@/services/capture'
+import { trackSessionState } from '@/services/session'
 import { connectStream, disconnectStream, streamConfig } from '@/services/stream'
-import { applyCriteriaFromHash } from '@/services/url-state'
 import { useAppStore } from '@/store'
 import { useHasCapture } from '@/store/selectors'
 import { AppShell } from '@/features/shell/app-shell'
@@ -32,16 +33,18 @@ export function App() {
   const dragging = useFileDrop(onDropFiles)
 
   useThemeEffect()
+  usePreferenceSync()
   useDocumentTitle()
   useGlobalShortcuts()
   useUrlHashSync(hasCapture && !restoring)
+
+  useEffect(trackSessionState, [])
 
   useEffect(() => {
     if (streamConfig()) {
       connectStream()
       return
     }
-    applyCriteriaFromHash()
     void restoreSession().finally(() => setRestoring(false))
   }, [])
 

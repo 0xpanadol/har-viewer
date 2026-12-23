@@ -48,7 +48,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 **Under the hood**
 
 - Parsing runs in a **Web Worker** with streaming read progress, so huge files never freeze the UI.
-- The session (including deletions) is kept in **IndexedDB**; filters, pins, notes and layout persist across reloads.
+- The session (including deletions) is kept in **IndexedDB**; filters, pins, notes and layout persist across reloads. Every tab has a session of its own; a new tab continues with the last one. Those of the five tabs closed last are kept, and closing a capture deletes its session.
 - Light, dark and system themes; works down to phone widths (sidebar and inspector become sheets).
 - Validation flags malformed entries without blocking the load.
 

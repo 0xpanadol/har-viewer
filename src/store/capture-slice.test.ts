@@ -43,7 +43,7 @@ function createTestStore() {
 function openTestCapture(entries: HarEntry[], ids?: number[]) {
   const useTestStore = createTestStore()
   const log = { version: '1.2', creator: { name: 'test', version: '1.0' }, entries }
-  useTestStore.getState().openCapture({ log, fileName: 'test.har', ids, restore: ids !== undefined })
+  useTestStore.getState().openCapture({ log, fileName: 'test.har', ids, state: ids && {} })
   return useTestStore
 }
 

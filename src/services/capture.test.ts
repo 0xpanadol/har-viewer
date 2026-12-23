@@ -16,7 +16,11 @@ vi.hoisted(() => {
   })
 })
 
-vi.mock('./session', () => ({ writeSession: vi.fn(), readSession: vi.fn(), clearSession: vi.fn() }))
+vi.mock(import('./session'), async (original) => ({
+  ...(await original()),
+  writeSession: vi.fn(),
+  clearSession: vi.fn(),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const store = useAppStore.getState
