@@ -115,7 +115,7 @@ export function buildCommands(state: AppState): CommandGroup[] {
         },
         {
           id: 'req-replay',
-          label: 'Replay request',
+          label: 'Replay request…',
           icon: Play,
           run: () => store().openDialog({ type: 'replay', entryId: selected.id }),
         },

@@ -27,14 +27,23 @@ const FORBIDDEN = new Set([
 
 const BODY_LIMIT = 200_000
 
+const methodOf = (entry: Entry) => entry.raw.request?.method || 'GET'
+
+/** These only read, by definition. Sending anything else a second time can change data. */
+const READ_ONLY = new Set(['GET', 'HEAD', 'OPTIONS'])
+export const isReadOnly = (entry: Entry) => READ_ONLY.has(methodOf(entry).toUpperCase())
+
+/** The body a replay sends. The browser refuses to send one with GET and HEAD. */
+export const replayBody = (entry: Entry): string | undefined =>
+  /^(get|head)$/i.test(methodOf(entry)) ? undefined : entry.raw.request?.postData?.text
+
 /**
  * Re-issues the request from this page. Cross-origin requests only succeed when the
  * server allows CORS for this origin; cookies are never sent.
  */
 export async function replayRequest(entry: Entry, signal?: AbortSignal): Promise<ReplayResult> {
-  const request = entry.raw.request
   const headers = new Headers()
-  for (const h of request?.headers ?? []) {
+  for (const h of entry.raw.request?.headers ?? []) {
     const name = h.name.toLowerCase()
     if (name.startsWith(':') || name.startsWith('sec-ch-') || FORBIDDEN.has(name)) continue
     try {
@@ -43,14 +52,12 @@ export async function replayRequest(entry: Entry, signal?: AbortSignal): Promise
       /* invalid header name/value for fetch — skip */
     }
   }
-  const method = request?.method || 'GET'
-  const body = method !== 'GET' && method !== 'HEAD' ? request?.postData?.text : undefined
 
   const started = performance.now()
   const response = await fetch(entry.url, {
-    method,
+    method: methodOf(entry),
     headers,
-    body,
+    body: replayBody(entry),
     mode: 'cors',
     credentials: 'omit',
     signal,
@@ -67,6 +74,9 @@ export async function replayRequest(entry: Entry, signal?: AbortSignal): Promise
     durationMs: performance.now() - started,
   }
 }
+
+/** Whether this page sends the request itself, rather than the host app or the stream's server. */
+export const replaysFromPage = () => !hostHooks()?.onReplay && !isStreamConnected()
 
 /** Replays via host hook or live stream when connected, else from this page. */
 export function replayEntry(entry: Entry, signal?: AbortSignal): Promise<ReplayResult> {

@@ -164,7 +164,7 @@ export function buildEntryMenu(entry: Entry, state: AppState): MenuNode[] {
     {
       kind: 'item',
       id: 'replay',
-      label: 'Replay request',
+      label: 'Replay request…',
       icon: Play,
       onSelect: () => store().openDialog({ type: 'replay', entryId: entry.id }),
     },
