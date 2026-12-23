@@ -22,6 +22,11 @@ function focusContent(e: Event) {
   ;(e.currentTarget as HTMLElement).focus()
 }
 
+/** Escape first does what it does in a field with `data-escape`, such as clearing it. */
+function onEscapeKeyDown(e: KeyboardEvent) {
+  if (e.target instanceof HTMLElement && e.target.dataset.escape !== undefined) e.preventDefault()
+}
+
 export function DialogContent({ className, children, hideClose, full, ...props }: ContentProps) {
   return (
     <Primitive.Portal>
@@ -35,6 +40,7 @@ export function DialogContent({ className, children, hideClose, full, ...props }
         )}
         // Focusing the first button would show its tooltip on top of what the dialog is opened for.
         onOpenAutoFocus={full ? focusContent : undefined}
+        onEscapeKeyDown={onEscapeKeyDown}
         {...props}
       >
         {children}
@@ -93,6 +99,7 @@ export function SheetContent({
             : 'left-0 max-w-72 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
           className,
         )}
+        onEscapeKeyDown={onEscapeKeyDown}
         {...props}
       >
         {children}

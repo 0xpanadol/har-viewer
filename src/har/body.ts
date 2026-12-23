@@ -1,22 +1,50 @@
+import type { Language } from '@/lib/code/scan'
 import { responseText } from './decode'
-import { formatJsonForReading, parseJson, sortKeys } from './json'
+import { needsFormatting, type SourceRequest } from './source'
 import type { Entry } from './types'
 
-export type Language = 'json' | 'html' | 'xml' | 'css' | 'js' | 'text'
+const TYPES: ReadonlyArray<[type: RegExp, language: Language]> = [
+  [/json/, 'json'],
+  [/html/, 'html'],
+  [/xml|svg/, 'xml'],
+  [/css/, 'css'],
+  [/javascript|ecmascript|typescript|jsx/, 'js'],
+]
 
-export function detectLanguage(mimeType: string, text: string): Language {
-  const mime = mimeType.toLowerCase()
-  const head = text.trimStart().slice(0, 1)
-  const startsAsJson = head === '{' || head === '['
-  if (mime.includes('json')) return 'json'
-  // Plenty of servers leave the content type at text/html, whatever they send.
-  if (mime.includes('html')) return startsAsJson ? 'json' : 'html'
-  if (mime.includes('xml') || mime.includes('svg')) return 'xml'
-  if (mime.includes('css')) return 'css'
-  if (mime.includes('javascript') || mime.includes('ecmascript')) return 'js'
+const EXTENSIONS: ReadonlyArray<[extension: RegExp, language: Language]> = [
+  [/\.(?:[cm]?[jt]s|[jt]sx)$/, 'js'],
+  [/\.(?:css|scss|less)$/, 'css'],
+  [/\.(?:json|map|webmanifest)$/, 'json'],
+  [/\.(?:xml|svg|xsl|rss|atom)$/, 'xml'],
+  [/\.html?$/, 'html'],
+]
+
+const JSON_VALUE = /^\s*(?:["[{]|(?:-?\d[\d.e+-]*|true|false|null)\s*$)/i
+/** Some servers put this in front of JSON, so that other sites can't load it as a script. */
+const JSON_GUARD = /^\s*(?:for|while)\s*\(|^\s*[^\w\s'<]/
+
+const isXml = (text: string) => /^\s*<\?xml/i.test(text) && !/<html|<!doctype html/i.test(text.slice(0, 1000))
+const pathOf = (url: string) => url.replace(/[?#].*/s, '').toLowerCase()
+
+/** What a text is written in, going by its content type, how it starts and its address. */
+export function detectLanguage(mimeType: string, text: string, url = ''): Language {
+  const startsAsJson = /^\s*[{[]/.test(text)
+  const startsAsMarkup = /^\s*<[!?a-z]/i.test(text)
+  const markup = isXml(text) ? 'xml' : 'html'
+  const declared = TYPES.find(([type]) => type.test(mimeType.toLowerCase()))?.[1]
+
+  // Plenty of servers leave the content type as it is, whatever they send: data as if it were a page,
+  // and an error page or message in place of data.
+  if (declared === 'json' && text) {
+    if (startsAsMarkup) return markup
+    return JSON_VALUE.test(text) || JSON_GUARD.test(text) ? 'json' : 'text'
+  }
+  if (declared === 'html') return startsAsJson ? 'json' : markup
+  if (declared) return declared
+  const named = EXTENSIONS.find(([extension]) => extension.test(pathOf(url)))?.[1]
+  if (named) return named
   if (startsAsJson) return 'json'
-  if (head === '<') return 'html'
-  return 'text'
+  return startsAsMarkup ? markup : 'text'
 }
 
 export const responseMime = (e: Entry) => e.raw.response?.content?.mimeType ?? ''
@@ -24,6 +52,12 @@ export const requestMime = (e: Entry) => e.raw.request?.postData?.mimeType ?? ''
 
 /** Pictures to look at. An SVG is as much text as it is a picture, and more useful to compare as such. */
 export const isPicture = (mimeType: string) => /^image\/(?!svg)/i.test(mimeType)
+
+/** What the parts of a form are separated by, or undefined when it doesn't have any. */
+export function formBoundary(mimeType: string): string | undefined {
+  const match = /^\s*multipart\/.*?;\s*boundary=(?:"([^"]+)"|([^\s;]+))/i.exec(mimeType)
+  return match?.[1] ?? match?.[2]
+}
 
 /** Whether text is really something else, such as a font, that was decoded as if it were text. */
 export function isBinary(text: string): boolean {
@@ -48,7 +82,7 @@ export function requestBodyText({ raw: { request } }: Entry): string | undefined
   const { text, params, mimeType = '' } = request?.postData ?? {}
   if (text) {
     // The boundary between the parts of a form is random and says nothing about its content.
-    const boundary = /multipart\/.*boundary="?([^\s;"]+)/i.exec(mimeType)?.[1]
+    const boundary = formBoundary(mimeType)
     return boundary ? text.replaceAll(boundary, 'boundary') : text
   }
   if (params?.length) return params.map((p) => `${p.name}=${p.fileName ?? p.value}`).join('\n')
@@ -57,21 +91,30 @@ export function requestBodyText({ raw: { request } }: Entry): string | undefined
 
 export const isForm = (mimeType: string) => /x-www-form-urlencoded/i.test(mimeType)
 
-interface LayoutOptions {
+/** A body, and what is known about it. */
+export interface Body {
+  text: string
   mimeType: string
-  /** Puts the keys of JSON objects in alphabetical order. */
-  sorted?: boolean
+  url?: string
 }
 
-/** A body as lines to read and compare: JSON spread out, form fields decoded and one per line. */
-export function bodyLines(text: string, { mimeType, sorted = false }: LayoutOptions): string[] {
-  if (!text) return []
-  let readable = text
-  if (detectLanguage(mimeType, text) === 'json') {
-    const node = parseJson(text)
-    if (node) readable = formatJsonForReading(sorted ? sortKeys(node) : node)
-  } else if (isForm(mimeType)) {
-    readable = Array.from(new URLSearchParams(text), ([name, value]) => `${name}=${value}`).join('\n')
-  }
-  return readable.split(/\r\n|\r|\n/)
+/**
+ * How to lay out two bodies so that they can be compared line by line: JSON spread out, form fields
+ * decoded and one per line, and code spread out if either of them is minified.
+ */
+export function comparableSources(
+  bodies: readonly [Body, Body],
+  { sorted = false } = {},
+): [SourceRequest, SourceRequest] {
+  const sides = bodies.map(({ text, mimeType, url }) => {
+    const language = detectLanguage(mimeType, text, url)
+    if (!isForm(mimeType) || language !== 'text') return { text, language }
+    const fields = Array.from(new URLSearchParams(text), ([name, value]) => `${name}=${value}`)
+    return { text: fields.join('\n'), language }
+  })
+  const [a, b] = sides.map((side): SourceRequest => {
+    const isSpread = sides.some((s) => s.language === side.language && needsFormatting(s.text, s.language))
+    return { ...side, layout: !isSpread ? 'original' : sorted ? 'sorted' : 'comparable' }
+  })
+  return [a!, b!]
 }

@@ -56,7 +56,7 @@ export function Toggle({ className, ...props }: ComponentProps<typeof TogglePrim
   return (
     <TogglePrimitive.Root
       className={cn(
-        'inline-flex size-6 cursor-default items-center justify-center rounded-[5px] font-mono text-xs text-subtle-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=on]:bg-primary/12 data-[state=on]:text-primary [&_svg]:size-3.5',
+        'inline-flex size-6 shrink-0 cursor-default items-center justify-center rounded-[5px] font-mono text-xs text-subtle-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=on]:bg-primary/12 data-[state=on]:text-primary [&_svg]:size-3.5',
         className,
       )}
       {...props}

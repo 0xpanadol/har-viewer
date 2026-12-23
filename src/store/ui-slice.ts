@@ -57,6 +57,9 @@ export interface UiSlice {
   /** Ids of the pages whose requests are folded away. */
   collapsedPages: string[]
   diffLayout: DiffLayout
+  /** Whether long lines of code go on below instead of to the side. */
+  wrapLines: boolean
+  lineNumbers: boolean
   scrollTop: number
   dialog: DialogState
 
@@ -71,6 +74,8 @@ export interface UiSlice {
   togglePage: (id: string) => void
   setCollapsedPages: (ids: string[]) => void
   setDiffLayout: (layout: DiffLayout) => void
+  setWrapLines: (enabled: boolean) => void
+  setLineNumbers: (enabled: boolean) => void
   setScrollTop: (top: number) => void
   openDialog: (dialog: OpenDialog) => void
   closeDialog: () => void
@@ -87,6 +92,8 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   groupByPage: true,
   collapsedPages: [],
   diffLayout: 'split',
+  wrapLines: true,
+  lineNumbers: true,
   scrollTop: 0,
   dialog: { type: 'none' },
 
@@ -101,6 +108,8 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   togglePage: (id) => set({ collapsedPages: toggled(get().collapsedPages, id) }),
   setCollapsedPages: (collapsedPages) => set({ collapsedPages }),
   setDiffLayout: (diffLayout) => set({ diffLayout }),
+  setWrapLines: (wrapLines) => set({ wrapLines }),
+  setLineNumbers: (lineNumbers) => set({ lineNumbers }),
   setScrollTop: (scrollTop) => set({ scrollTop }),
   openDialog: (dialog) => set({ dialog }),
   closeDialog: () => set({ dialog: { type: 'none' } }),

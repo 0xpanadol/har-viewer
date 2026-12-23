@@ -18,9 +18,11 @@ interface BodiesProps extends Pick<BodyDiffProps, 'names'> {
   part: 'request' | 'response'
   texts: readonly [string | undefined, string | undefined]
   mimeTypes: readonly [string, string]
+  /** The addresses, when they say something about what is in the bodies. */
+  urls?: readonly [string, string]
 }
 
-function Bodies({ part, texts: [before, after], mimeTypes, names }: BodiesProps) {
+function Bodies({ part, texts: [before, after], mimeTypes, urls, names }: BodiesProps) {
   if (before === undefined || after === undefined) {
     const missing = before === after ? 'either request' : before === undefined ? 'A' : 'B'
     return (
@@ -63,8 +65,8 @@ function Bodies({ part, texts: [before, after], mimeTypes, names }: BodiesProps)
   }
   return (
     <TextDiff
-      before={{ text: before, mimeType: mimeTypes[0], name: names[0] }}
-      after={{ text: after, mimeType: mimeTypes[1], name: names[1] }}
+      before={{ text: before, mimeType: mimeTypes[0], url: urls?.[0], name: names[0] }}
+      after={{ text: after, mimeType: mimeTypes[1], url: urls?.[1], name: names[1] }}
     />
   )
 }
@@ -118,6 +120,7 @@ export function ResponseBodyDiff({ pair, names }: BodyDiffProps) {
       part="response"
       texts={[responseBodyText(before), responseBodyText(after)]}
       mimeTypes={mimeTypes}
+      urls={[before.url, after.url]}
     />
   )
 }

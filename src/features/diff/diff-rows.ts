@@ -1,6 +1,5 @@
-import { diffItems, diffLines, diffWords, type Change, type TextRange, type WordDiff } from '@/lib/diff'
+import { diffItems, diffLines, diffWords, type Change, type WordDiff } from '@/lib/diff'
 import type { DiffLayout } from '@/store/ui-slice'
-import type { Token } from '../inspector/response/syntax'
 
 /** Two texts as lines, and where they differ. */
 export interface TextComparison {
@@ -129,28 +128,4 @@ export function changedWords({ a, b, keyOf }: TextComparison, row: LineRow): Wor
   const label = labelOf(before)
   const sameLabel = label !== before && label === labelOf(after)
   return sameLabel || words.similarity >= MIN_SIMILARITY ? words : null
-}
-
-export interface MarkedToken extends Token {
-  marked: boolean
-}
-
-/** Cuts tokens where marked ranges of the line start and end. */
-export function markTokens(tokens: readonly Token[], ranges: readonly TextRange[] = []): MarkedToken[] {
-  const result: MarkedToken[] = []
-  let at = 0
-  let next = 0
-  for (const { text, className } of tokens) {
-    const start = at
-    const end = start + text.length
-    while (at < end) {
-      while (next < ranges.length && ranges[next]![1] <= at) next++
-      const [from, to] = ranges[next] ?? [end, end]
-      const marked = from <= at
-      const stop = Math.min(end, marked ? to : from)
-      result.push({ text: text.slice(at - start, stop - start), className, marked })
-      at = stop
-    }
-  }
-  return result
 }

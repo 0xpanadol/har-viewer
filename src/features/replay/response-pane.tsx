@@ -1,5 +1,5 @@
 import { CircleX, Copy, GitCompareArrows, LoaderCircle } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { StatusCode } from '@/components/http-labels'
 import { KeyValueList } from '@/components/key-value-list'
 import { Button } from '@/components/ui/button'
@@ -10,9 +10,11 @@ import { responseBodyText } from '@/har/body'
 import { compareCalls } from '@/har/compare'
 import { SNIPPET_FORMATS } from '@/har/export/snippets'
 import type { Entry } from '@/har/types'
+import { useKeyPress } from '@/hooks/use-key-press'
 import { formatBytes, formatDuration, formatNumber } from '@/lib/format'
 import { copySnippet } from '@/services/entry-actions'
 import { useAppStore } from '@/store'
+import { FindArea } from '../inspector/find-area'
 import { ResponseTab } from '../inspector/tabs/response-tab'
 import type { Answered, Attempt, Replay, Unanswered } from './use-replay'
 
@@ -45,10 +47,20 @@ function Outcome({ attempt }: { attempt: Answered }) {
   )
 }
 
+const FIND_ID = 'replay-find'
+
 function Answer({ entry, note }: { entry: Entry; note?: ReactNode }) {
   const headers = entry.raw.response?.headers ?? []
+  const [tab, setTab] = useState('body')
+  useKeyPress({
+    'Mod+f': () => {
+      const field = document.getElementById(FIND_ID) as HTMLInputElement | null
+      field?.focus()
+      field?.select()
+    },
+  })
   return (
-    <Tabs defaultValue="body" className="flex min-h-0 flex-1 flex-col">
+    <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
       <TabsList className="border-b px-5">
         <TabsTrigger value="body">Body</TabsTrigger>
         <TabsTrigger value="headers">
@@ -56,13 +68,20 @@ function Answer({ entry, note }: { entry: Entry; note?: ReactNode }) {
           <span className="font-normal text-subtle-foreground tabular">{formatNumber(headers.length)}</span>
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="body" className="min-h-0 flex-1 overflow-auto outline-none">
-        <ResponseTab entry={entry} />
-      </TabsContent>
-      <TabsContent value="headers" className="min-h-0 flex-1 overflow-y-auto py-2 outline-none">
-        <KeyValueList items={headers} className="px-2" />
-        {note && <p className="px-5 pt-3 text-xs text-muted-foreground">{note}</p>}
-      </TabsContent>
+      <FindArea
+        scope={tab}
+        inputId={FIND_ID}
+        placeholder={tab === 'body' ? 'Find in body…' : 'Find in headers…'}
+        className="min-h-0 flex-1"
+      >
+        <TabsContent value="body" className="h-full outline-none">
+          <ResponseTab entry={entry} />
+        </TabsContent>
+        <TabsContent value="headers" className="h-full overflow-y-auto py-2 outline-none">
+          <KeyValueList items={headers} className="px-2" />
+          {note && <p className="px-5 pt-3 text-xs text-muted-foreground">{note}</p>}
+        </TabsContent>
+      </FindArea>
     </Tabs>
   )
 }

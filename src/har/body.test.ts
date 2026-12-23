@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { bodyLines, detectLanguage, isBinary, isPicture, requestBodyText, responseBodyText } from './body'
+import {
+  comparableSources,
+  detectLanguage,
+  formBoundary,
+  isBinary,
+  isPicture,
+  requestBodyText,
+  responseBodyText,
+  type Body,
+} from './body'
 import { entry } from './test-utils'
 import type { HarPostData } from './types'
 
@@ -7,15 +16,40 @@ describe('detectLanguage', () => {
   it.each([
     ['application/ld+json', '', 'json'],
     ['text/html', '<p>', 'html'],
-    ['text/html; charset=utf-8', ' {"ok":true}', 'json'],
+    ['application/xhtml+xml', '<html>', 'html'],
     ['image/svg+xml', '<svg>', 'xml'],
     ['text/css', '[hidden]{}', 'css'],
     ['text/javascript', '[1]', 'js'],
+    ['application/typescript', 'type A = 1', 'js'],
     ['', '[1]', 'json'],
     ['', '<p>', 'html'],
+    ['', '<?xml version="1.0"?><feed>', 'xml'],
     ['text/plain', 'hi', 'text'],
+    ['text/plain', '<- hi', 'text'],
   ])('takes %s with %j for %s', (mimeType, text, language) => {
     expect(detectLanguage(mimeType, text)).toBe(language)
+  })
+
+  it.each([
+    ['text/html; charset=utf-8', ' {"ok":true}', 'json'],
+    ['text/html', '<?xml version="1.0"?>\n<rss>', 'xml'],
+    ['text/html', '<?xml version="1.0"?>\n<!DOCTYPE html>', 'html'],
+    ['application/json', '<!doctype html>', 'html'],
+    ['application/json', 'Not found: [id]', 'text'],
+  ])('sees that %s is wrong about %j', (mimeType, text, language) => {
+    expect(detectLanguage(mimeType, text)).toBe(language)
+  })
+
+  it('knows JSON that is a single value, cut off or guarded against being loaded as a script', () => {
+    for (const text of ['true', '-1.5e3', '"hi"', '{"a":', ")]}',\n{}", 'for(;;);{}', '/*-secure-\n{}*/'])
+      expect(detectLanguage('application/json', text), text).toBe('json')
+  })
+
+  it('goes by the address when the content type says nothing', () => {
+    expect(detectLanguage('text/plain', 'a()', 'https://a.com/x.min.js?v=1.css#a')).toBe('js')
+    expect(detectLanguage('application/octet-stream', '', 'https://a.com/A.CSS')).toBe('css')
+    expect(detectLanguage('text/html', '<p>', 'https://a.com/a.js')).toBe('html')
+    expect(detectLanguage('', 'a()', 'https://a.com/js')).toBe('text')
   })
 })
 
@@ -62,23 +96,37 @@ describe('requestBodyText', () => {
   })
 })
 
-describe('bodyLines', () => {
-  const json = { mimeType: 'application/json' }
+describe('formBoundary', () => {
+  it('finds it with and without quotes, only for forms in parts', () => {
+    expect(formBoundary('multipart/form-data; boundary=----abc')).toBe('----abc')
+    expect(formBoundary('Multipart/Related; type="text/xml"; boundary="a b"; start=x')).toBe('a b')
+    expect(formBoundary('multipart/form-data; charset=utf-8; boundary="abc"')).toBe('abc')
+    expect(formBoundary('text/plain; boundary=abc')).toBeUndefined()
+    expect(formBoundary('')).toBeUndefined()
+  })
+})
+
+describe('comparableSources', () => {
+  const layouts = (a: Body, b: Body, sorted = false) =>
+    comparableSources([a, b], { sorted }).map(({ layout }) => layout)
+  const json = { text: '{}', mimeType: 'application/json' }
+  const code = { text: 'a()\nb()\n', mimeType: 'text/javascript' }
+  const minified = { text: 'a();'.repeat(99), mimeType: 'text/javascript' }
 
   it('spreads JSON out, with keys in order if asked to', () => {
-    expect(bodyLines('{"b":1,"a":2}', json)).toEqual(['{', '  "b": 1,', '  "a": 2', '}'])
-    expect(bodyLines('{"b":1,"a":2}', { ...json, sorted: true })).toEqual(['{', '  "a": 2,', '  "b": 1', '}'])
-    expect(bodyLines('{"cut off', json)).toEqual(['{"cut off'])
+    expect(layouts(json, json)).toEqual(['comparable', 'comparable'])
+    expect(layouts(json, json, true)).toEqual(['sorted', 'sorted'])
+  })
+
+  it('spreads code out only when one of the two is minified, so that changed spaces show', () => {
+    expect(layouts(code, code)).toEqual(['original', 'original'])
+    expect(layouts(code, minified)).toEqual(['comparable', 'comparable'])
+    expect(layouts(json, code)).toEqual(['comparable', 'original'])
   })
 
   it('decodes form fields and puts each on a line', () => {
-    const form = { mimeType: 'application/x-www-form-urlencoded' }
-    expect(bodyLines('q=caf%C3%A9+noir&page=2', form)).toEqual(['q=café noir', 'page=2'])
-  })
-
-  it('splits text at any kind of line break, and nothing into no lines', () => {
-    expect(bodyLines('a\r\nb\nc\rd', { mimeType: 'text/plain' })).toEqual(['a', 'b', 'c', 'd'])
-    expect(bodyLines('', json)).toEqual([])
+    const form = { text: 'q=caf%C3%A9+noir&page=2', mimeType: 'application/x-www-form-urlencoded' }
+    expect(comparableSources([form, form])[0].text).toBe('q=café noir\npage=2')
   })
 })
 

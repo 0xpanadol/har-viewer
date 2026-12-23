@@ -3,13 +3,12 @@ import { ArrowDown, ArrowUp, UnfoldVertical } from 'lucide-react'
 import { useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
-import type { Language } from '@/har/body'
-import { pathToLine } from '@/har/json'
+import { formatPath, pathAround } from '@/har/json-lines'
+import type { Source } from '@/har/source'
 import { useKeyPress } from '@/hooks/use-key-press'
 import { cn } from '@/lib/cn'
 import type { TextRange } from '@/lib/diff'
 import { formatNumber, pluralize } from '@/lib/format'
-import { childPath } from '../inspector/response/json-paths'
 import { CodeLine } from './code-line'
 import { changedWords, type DiffRow, type FoldRow, type LineRow, type TextComparison } from './diff-rows'
 
@@ -19,21 +18,26 @@ const FOLD_HEIGHT = 28
 type Side = 'a' | 'b'
 
 const TONES = {
-  a: { sign: '−', line: 'bg-danger/8', number: 'bg-danger/14 text-danger', mark: 'rounded-xs bg-danger/28' },
+  a: {
+    sign: '−',
+    line: 'bg-danger/8',
+    number: 'bg-danger/14 text-danger',
+    mark: 'rounded-xs bg-danger/28 [&_*]:text-foreground',
+  },
   b: {
     sign: '+',
     line: 'bg-success/8',
     number: 'bg-success/14 text-success',
-    mark: 'rounded-xs bg-success/28',
+    mark: 'rounded-xs bg-success/28 [&_*]:text-foreground',
   },
 }
 
 interface CellProps {
   side: Side
-  /** Undefined when this side has no line to show next to the other. */
-  text: string | undefined
+  source: Source
+  /** Negative when this side has no line to show next to the other. */
+  line: number
   changed: boolean
-  language: Language
   marks?: readonly TextRange[]
 }
 
@@ -50,8 +54,8 @@ function LineNumber({ side, line, changed }: { side: Side; line: number; changed
   )
 }
 
-function LineText({ side, text, changed, language, marks }: CellProps) {
-  if (text === undefined) return <span className="bg-muted/50" />
+function LineText({ side, source, line, changed, marks }: CellProps) {
+  if (line < 0) return <span className="bg-muted/50" />
   const Element = !changed ? 'span' : side === 'a' ? 'del' : 'ins'
   return (
     <Element data-side={side} className={cn('flex min-w-0 no-underline', changed && TONES[side].line)}>
@@ -59,7 +63,7 @@ function LineText({ side, text, changed, language, marks }: CellProps) {
         {changed && TONES[side].sign}
       </span>
       <span className="min-w-0 flex-1 pr-3 wrap-anywhere whitespace-pre-wrap">
-        <CodeLine text={text} language={language} marks={marks} markClassName={TONES[side].mark} />
+        <CodeLine source={source} line={line} marks={marks} markClassName={TONES[side].mark} />
       </span>
     </Element>
   )
@@ -68,15 +72,13 @@ function LineText({ side, text, changed, language, marks }: CellProps) {
 interface LineProps {
   row: LineRow
   comparison: TextComparison
-  languages: readonly [Language, Language]
+  sources: readonly [Source, Source]
   stacked: boolean
 }
 
-function Line({ row, comparison, languages, stacked }: LineProps) {
+function Line({ row, comparison, sources, stacked }: LineProps) {
   const { changed, show } = row
   const words = changedWords(comparison, row)
-  const textA = comparison.a[row.a]
-  const textB = comparison.b[row.b]
 
   if (stacked) {
     const side = show === 'a' ? 'a' : 'b'
@@ -86,9 +88,9 @@ function Line({ row, comparison, languages, stacked }: LineProps) {
         <LineNumber side={side} line={show === 'a' ? -1 : row.b} changed={changed} />
         <LineText
           side={side}
-          text={side === 'a' ? textA : textB}
+          source={sources[side === 'a' ? 0 : 1]}
+          line={row[side]}
           changed={changed}
-          language={languages[side === 'a' ? 0 : 1]}
           marks={words?.[side]}
         />
       </div>
@@ -97,31 +99,27 @@ function Line({ row, comparison, languages, stacked }: LineProps) {
   return (
     <div className="grid grid-cols-[var(--gutter)_minmax(0,1fr)_var(--gutter)_minmax(0,1fr)]">
       <LineNumber side="a" line={row.a} changed={changed} />
-      <LineText side="a" text={textA} changed={changed} language={languages[0]} marks={words?.a} />
+      <LineText side="a" source={sources[0]} line={row.a} changed={changed} marks={words?.a} />
       <LineNumber side="b" line={row.b} changed={changed} />
-      <LineText side="b" text={textB} changed={changed} language={languages[1]} marks={words?.b} />
+      <LineText side="b" source={sources[1]} line={row.b} changed={changed} marks={words?.b} />
     </div>
   )
 }
 
 /** Where in the JSON the lines after a fold are, for example `$.products[3]`. */
-function Place({ lines, at }: { lines: readonly string[]; at: number }) {
-  const path = pathToLine(lines, at)
-  if (!path.length) return null
-  return <span className="truncate font-mono">{path.reduce(childPath, '$') as string}</span>
+function Place({ source, at }: { source: Source; at: number }) {
+  const path = pathAround(source, at)
+  return path.length > 0 && <span className="truncate font-mono">{formatPath(path)}</span>
 }
 
-function Fold({
-  row,
-  comparison,
-  json,
-  onOpen,
-}: {
+interface FoldProps {
   row: FoldRow
-  comparison: TextComparison
-  json: boolean
+  /** Given for JSON only. */
+  json: Source | false
   onOpen: () => void
-}) {
+}
+
+function Fold({ row, json, onOpen }: FoldProps) {
   const next = row.b + row.count
   return (
     <button
@@ -132,7 +130,7 @@ function Fold({
     >
       <UnfoldVertical className="size-3.5 shrink-0" />
       <span className="shrink-0">{pluralize(row.count, 'unchanged line')}</span>
-      {json && next < comparison.b.length && <Place lines={comparison.b} at={next} />}
+      {json && next < json.lines.length - 1 && <Place source={json} at={next} />}
     </button>
   )
 }
@@ -142,7 +140,7 @@ interface DiffTableProps {
   rows: readonly DiffRow[]
   /** The row at which each change starts. */
   starts: readonly number[]
-  languages: readonly [Language, Language]
+  sources: readonly [Source, Source]
   stacked: boolean
   onOpenFold: (fold: FoldRow) => void
   /** Controls to show left and right of the ones for stepping through the changes. */
@@ -152,10 +150,10 @@ interface DiffTableProps {
 
 /** The compared texts, drawing only the rows in view, with controls to step through the changes. */
 export function DiffTable(props: DiffTableProps) {
-  const { comparison, rows, starts, languages, stacked, onOpenFold, options, actions } = props
+  const { comparison, rows, starts, sources, stacked, onOpenFold, options, actions } = props
   const scrollRef = useRef<HTMLDivElement>(null)
   const [current, setCurrent] = useState(-1)
-  const json = languages[0] === 'json' && languages[1] === 'json'
+  const json = sources.every((source) => source.language === 'json') && sources[1]
 
   // TanStack Virtual is opaque to the React Compiler, which therefore skips this component.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -249,9 +247,9 @@ export function DiffTable(props: DiffTableProps) {
                   className={cn(index === starts[current] && 'shadow-[inset_3px_0_var(--color-primary)]')}
                 >
                   {row.type === 'fold' ? (
-                    <Fold row={row} comparison={comparison} json={json} onOpen={() => onOpenFold(row)} />
+                    <Fold row={row} json={json} onOpen={() => onOpenFold(row)} />
                   ) : (
-                    <Line row={row} comparison={comparison} languages={languages} stacked={stacked} />
+                    <Line row={row} comparison={comparison} sources={sources} stacked={stacked} />
                   )}
                 </div>
               )

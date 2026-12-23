@@ -1,11 +1,13 @@
-import { ArrowDownAZ, Columns2, Equal, Rows2, UnfoldVertical } from 'lucide-react'
+import { ArrowDownAZ, Columns2, Equal, LoaderCircle, Rows2, UnfoldVertical } from 'lucide-react'
 import { useState } from 'react'
 import { CopyButton } from '@/components/copy-button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SegmentedControl, SegmentedItem, Toggle } from '@/components/ui/tabs'
 import { Tooltip } from '@/components/ui/tooltip'
-import { bodyLines, detectLanguage } from '@/har/body'
+import { comparableSources, type Body } from '@/har/body'
+import type { Source } from '@/har/source'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { useSource } from '@/hooks/use-source'
 import { formatPatch, type Change } from '@/lib/diff'
 import { formatNumber } from '@/lib/format'
 import { useAppStore } from '@/store'
@@ -13,11 +15,13 @@ import type { DiffLayout } from '@/store/ui-slice'
 import { buildRows, compareLines } from './diff-rows'
 import { DiffTable } from './diff-table'
 
-export interface TextSide {
-  text: string
-  mimeType: string
+export interface TextSide extends Body {
   name: string
 }
+
+const linesOf = ({ text }: Source) => (text ? text.split('\n') : [])
+
+const TOOLBAR = 'flex min-h-11 shrink-0 items-center gap-1 border-b px-3 sm:px-5'
 
 const lineCount = (changes: readonly Change[], start: 'aStart' | 'bStart', end: 'aEnd' | 'bEnd') =>
   changes.reduce((sum, change) => sum + change[end] - change[start], 0)
@@ -31,19 +35,16 @@ export function TextDiff({ before, after }: { before: TextSide; after: TextSide 
   const [sorted, setSorted] = useState(false)
   const [open, setOpen] = useState<ReadonlySet<number> | 'all'>(new Set())
 
-  const languages = [
-    detectLanguage(before.mimeType, before.text),
-    detectLanguage(after.mimeType, after.text),
-  ] as const
-  const json = languages[0] === 'json' && languages[1] === 'json'
-  const comparison = compareLines(
-    bodyLines(before.text, { mimeType: before.mimeType, sorted }),
-    bodyLines(after.text, { mimeType: after.mimeType, sorted }),
-    { json },
-  )
-  const { a, b, changes } = comparison
-  const { rows, starts } = buildRows(comparison, { layout, open })
-
+  const [requestA, requestB] = comparableSources([before, after], { sorted })
+  const json = requestA.language === 'json' && requestB.language === 'json'
+  const sideA = useSource(requestA)
+  const sideB = useSource(requestB)
+  const sources =
+    sideA.source && !sideA.pending && sideB.source && !sideB.pending
+      ? ([sideA.source, sideB.source] as const)
+      : null
+  const comparison = sources && compareLines(linesOf(sources[0]), linesOf(sources[1]), { json })
+  const changes = comparison?.changes ?? []
   const options = (
     <>
       {wide && (
@@ -96,10 +97,23 @@ export function TextDiff({ before, after }: { before: TextSide; after: TextSide 
     </>
   )
 
+  if (!sources || !comparison) {
+    return (
+      <>
+        <div className={TOOLBAR}>{options}</div>
+        <p
+          className="flex flex-1 items-center justify-center gap-2 text-xs text-muted-foreground"
+          role="status"
+        >
+          <LoaderCircle className="size-4 animate-spin" /> Comparing…
+        </p>
+      </>
+    )
+  }
   if (!changes.length) {
     return (
       <>
-        <div className="flex min-h-11 shrink-0 items-center gap-1 border-b px-3 sm:px-5">{options}</div>
+        <div className={TOOLBAR}>{options}</div>
         <EmptyState
           icon={<Equal />}
           title="Same content"
@@ -113,6 +127,7 @@ export function TextDiff({ before, after }: { before: TextSide; after: TextSide 
       </>
     )
   }
+  const { rows, starts } = buildRows(comparison, { layout, open })
   return (
     <DiffTable
       // A change found in one arrangement means nothing in another.
@@ -120,13 +135,13 @@ export function TextDiff({ before, after }: { before: TextSide; after: TextSide 
       comparison={comparison}
       rows={rows}
       starts={starts}
-      languages={languages}
+      sources={sources}
       stacked={layout === 'stacked'}
       onOpenFold={(fold) => open !== 'all' && setOpen(new Set([...open, fold.a]))}
       options={options}
       actions={
         <CopyButton
-          value={() => formatPatch(a, b, changes, [before.name, after.name])}
+          value={() => formatPatch(comparison.a, comparison.b, changes, [before.name, after.name])}
           label="Copy as patch"
           size="icon-sm"
         />

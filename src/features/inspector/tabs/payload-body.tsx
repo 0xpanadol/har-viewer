@@ -1,27 +1,40 @@
 import { Paperclip } from 'lucide-react'
-import { CodeBlock } from '@/components/code-block'
+import { Code, CodeBlock, CodeScroller } from '@/components/code-block'
 import { Highlight } from '@/components/highlight'
 import { KeyValueList } from '@/components/key-value-list'
 import { Section } from '@/components/section'
+import { detectLanguage, formBoundary, isForm } from '@/har/body'
 import { graphQlBody, type GraphQlBody } from '@/har/graphql'
-import { formatJson, parseJson, type JsonNode } from '@/har/json'
+import { formatJson, parseJson } from '@/har/json'
+import { prepareSource } from '@/har/source'
+import type { Language } from '@/lib/code/scan'
 import { formatBytes } from '@/lib/format'
 
-function GraphQl({ body, raw }: { body: GraphQlBody; raw: JsonNode }) {
+/** Exactly what was sent. */
+function RawBody({ text }: { text: string }) {
+  return (
+    <Section title="Raw body" defaultOpen={false}>
+      <CodeBlock content={text} language="text" />
+    </Section>
+  )
+}
+
+function GraphQl({ body, text }: { body: GraphQlBody; text: string }) {
   const { query, operationName, variables } = body
   return (
     <>
       <Section title={operationName ? `GraphQL · ${operationName}` : 'GraphQL query'}>
-        <CodeBlock content={query} />
+        <CodeBlock content={query} language="text" />
       </Section>
       {variables?.type === 'object' && variables.members.length > 0 && (
         <Section title="Variables" count={variables.members.length}>
-          <CodeBlock content={formatJson(variables)} />
+          <CodeBlock content={formatJson(variables)} language="json" />
         </Section>
       )}
-      <Section title="Raw body" defaultOpen={false}>
-        <CodeBlock content={formatJson(raw)} />
+      <Section title="JSON body" defaultOpen={false}>
+        <CodeBlock content={text} language="json" />
       </Section>
+      <RawBody text={text} />
     </>
   )
 }
@@ -58,9 +71,15 @@ function Multipart({ text, boundary }: { text: string; boundary: string }) {
                   Binary or large content · {formatBytes(body.length)}
                 </span>
               ) : (
-                <pre className="max-h-32 overflow-auto break-all whitespace-pre-wrap text-muted-foreground">
-                  <Highlight text={body} />
-                </pre>
+                <CodeScroller className="max-h-32">
+                  <Code
+                    source={prepareSource({
+                      text: body,
+                      language: detectLanguage(type ?? '', body),
+                      layout: 'formatted',
+                    })}
+                  />
+                </CodeScroller>
               )}
             </li>
           )
@@ -70,41 +89,42 @@ function Multipart({ text, boundary }: { text: string; boundary: string }) {
   )
 }
 
+const TITLES: Record<Language, string> = {
+  json: 'JSON body',
+  xml: 'XML body',
+  html: 'HTML body',
+  js: 'JavaScript body',
+  css: 'CSS body',
+  text: 'Body',
+}
+
 /** Picks the most useful rendering for a request body based on its type and shape. */
 export function PayloadBody({ text, mimeType }: { text: string; mimeType: string }) {
-  const mime = mimeType.toLowerCase()
-  const json = parseJson(text)
+  const graphQl = graphQlBody(parseJson(text))
+  if (graphQl) return <GraphQl body={graphQl} text={text} />
 
-  if (json) {
-    const graphQl = graphQlBody(json)
-    if (graphQl) return <GraphQl body={graphQl} raw={json} />
-    return (
-      <Section title="JSON body">
-        <CodeBlock content={formatJson(json)} />
-      </Section>
-    )
-  }
+  const boundary = formBoundary(mimeType)
+  if (boundary) return <Multipart text={text} boundary={boundary} />
 
-  const boundary = mimeType.match(/boundary=([^\s;]+)/)?.[1]
-  if (mime.includes('multipart') && boundary) return <Multipart text={text} boundary={boundary} />
-
-  if (mime.includes('x-www-form-urlencoded') && text.includes('=')) {
+  const language = detectLanguage(mimeType, text)
+  if (isForm(mimeType) && language === 'text' && text.includes('=')) {
     const fields = [...new URLSearchParams(text)].map(([name, value]) => ({ name, value }))
     return (
       <>
         <Section title="Form data" count={fields.length}>
           <KeyValueList items={fields} decode />
         </Section>
-        <Section title="Raw body" defaultOpen={false}>
-          <CodeBlock content={text} />
-        </Section>
+        <RawBody text={text} />
       </>
     )
   }
 
   return (
-    <Section title={mime.includes('xml') ? 'XML body' : 'Body'}>
-      <CodeBlock content={text} />
-    </Section>
+    <>
+      <Section title={TITLES[language]}>
+        <CodeBlock content={text} language={language} />
+      </Section>
+      {language !== 'text' && <RawBody text={text} />}
+    </>
   )
 }

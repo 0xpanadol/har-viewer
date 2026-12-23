@@ -1,12 +1,12 @@
-import type { Language } from '@/har/body'
-import { cn } from '@/lib/cn'
+import { CodeRuns } from '@/components/code-text'
+import type { Source } from '@/har/source'
+import { splitAtMatches } from '@/lib/code/find'
 import type { TextRange } from '@/lib/diff'
 import { formatNumber } from '@/lib/format'
-import { tokenizeLine } from '../inspector/response/syntax'
-import { markTokens } from './diff-rows'
 
-/** Longer lines, such as minified code, aren't colored, and only show what is around a change. */
+/** Longer lines, such as minified code, aren't colored. */
 const LONG_LINE = 5000
+/** Longer parts of a line without a change in them are shortened to their start and end. */
 const LONG_PART = 1000
 const KEPT_PART = 300
 
@@ -23,19 +23,47 @@ function Shortened({ text }: { text: string }) {
   )
 }
 
-interface CodeLineProps {
-  text: string
-  language: Language
-  /** Parts of the line to point out. */
+interface Marks {
+  /** Parts of the text to point out. */
   marks?: readonly TextRange[]
-  markClassName?: string
+  markClassName: string
 }
 
-export function CodeLine({ text, language, marks, markClassName }: CodeLineProps) {
-  const tokens = text.length > LONG_LINE ? [{ text }] : tokenizeLine(text, language)
-  return markTokens(tokens, marks).map((token, i) => (
-    <span key={i} className={cn(token.className, token.marked && markClassName)}>
-      <Shortened text={token.text} />
+const partsOf = (marks: readonly TextRange[], start: number, end: number) =>
+  splitAtMatches(
+    { starts: marks.map(([from]) => start + from), ends: marks.map(([, to]) => start + to) },
+    start,
+    end,
+  )
+
+export function MarkedText({ text, marks = [], markClassName }: Marks & { text: string }) {
+  return partsOf(marks, 0, text.length).map(({ start, end, match }) => (
+    <span key={start} className={match >= 0 ? markClassName : undefined}>
+      <Shortened text={text.slice(start, end)} />
+    </span>
+  ))
+}
+
+interface CodeLineProps extends Marks {
+  source: Source
+  /** Counted from 0. */
+  line: number
+}
+
+/** A line of a source in its colors. */
+export function CodeLine({ source, line, marks = [], markClassName }: CodeLineProps) {
+  const lineStart = source.lines[line]!
+  const lineEnd = source.lines[line + 1]! - 1
+  if (lineEnd - lineStart > LONG_LINE) {
+    return (
+      <MarkedText text={source.text.slice(lineStart, lineEnd)} marks={marks} markClassName={markClassName} />
+    )
+  }
+  return partsOf(marks, lineStart, lineEnd).map(({ start, end, match }) => (
+    <span key={start} className={match >= 0 ? markClassName : undefined}>
+      <CodeRuns source={source} start={start} end={end}>
+        {(text) => <Shortened text={text} />}
+      </CodeRuns>
     </span>
   ))
 }

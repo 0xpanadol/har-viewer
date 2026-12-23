@@ -21,6 +21,8 @@ const PREFERENCE_KEYS = [
   'urlPreviews',
   'groupByPage',
   'diffLayout',
+  'wrapLines',
+  'lineNumbers',
   'savedViews',
 ] as const
 type Preferences = Pick<AppState, (typeof PREFERENCE_KEYS)[number]>

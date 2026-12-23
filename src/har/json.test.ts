@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatJson, formatJsonForReading, parseJson, pathToLine, sortKeys, survivesJsonParse } from './json'
+import { formatJson, formatJsonForReading, parseJson, sortKeys, survivesJsonParse } from './json'
 import { createSampleLog } from './sample'
 
 const format = (text: string, indent?: number) => formatJson(parseJson(text)!, indent)
@@ -81,22 +81,5 @@ describe('sortKeys', () => {
   it('sorts the keys of objects at any depth, but not lists', () => {
     const sorted = sortKeys(parseJson('{"b":[{"z":1,"y":2},0],"a":1.10,"b":3}')!)
     expect(formatJson(sorted, 0)).toBe('{"a":1.10,"b":[{"y":2,"z":1},0],"b":3}')
-  })
-})
-
-describe('pathToLine', () => {
-  const lines = JSON.stringify({ a: 1, 'b c': [{ x: 1 }, [2, 3], { y: { z: [4] } }] }, null, 2).split('\n')
-  const pathTo = (text: string) =>
-    pathToLine(
-      lines,
-      lines.findIndex((line) => line.includes(text)),
-    )
-
-  it('leads to the object or list that a line is in', () => {
-    expect(pathTo('"a"')).toEqual([])
-    expect(pathTo('"x"')).toEqual(['b c', 0])
-    expect(pathTo('3')).toEqual(['b c', 1, 1])
-    expect(pathTo('"y"')).toEqual(['b c', 2])
-    expect(pathTo('4')).toEqual(['b c', 2, 'y', 'z', 0])
   })
 })

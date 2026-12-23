@@ -1,10 +1,10 @@
 import { FileX, Inbox } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
-import { detectLanguage, isEmptyResponse } from '@/har/body'
+import { detectLanguage, isEmptyResponse, isPicture } from '@/har/body'
 import { responseText } from '@/har/decode'
 import type { Entry } from '@/har/types'
 import { downloadResponseBody } from '@/services/entry-actions'
-import { ImagePreview } from '../response/image-preview'
+import { ImageViewer } from '../response/image-preview'
 import { ResponseViewer } from '../response/response-viewer'
 
 export function ResponseTab({ entry }: { entry: Entry }) {
@@ -23,15 +23,16 @@ export function ResponseTab({ entry }: { entry: Entry }) {
 
   const mime = content.mimeType ?? ''
   const download = () => downloadResponseBody(entry)
-  if (/^image\//i.test(mime)) return <ImagePreview content={content} onDownload={download} />
+  if (isPicture(mime)) return <ImageViewer content={content} onDownload={download} />
 
   const text = responseText(content)
   return (
     <ResponseViewer
       key={entry.id}
       text={text}
-      language={detectLanguage(mime, text)}
+      language={detectLanguage(mime, text, entry.url)}
       size={content.size}
+      picture={/^image\//i.test(mime) ? content : undefined}
       onDownload={download}
     />
   )

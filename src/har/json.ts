@@ -176,30 +176,6 @@ export function sortKeys(node: JsonNode): JsonNode {
   return { type: 'object', members: members.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)) }
 }
 
-const indentOf = (line: string) => line.length - line.trimStart().length
-
-/** The keys and positions that lead to the object or list around a line of formatted JSON. */
-export function pathToLine(lines: readonly string[], at: number): Array<string | number> {
-  const path: Array<string | number> = []
-  let indent = indentOf(lines[at] ?? '')
-  let position = 0
-  for (let i = at - 1; i >= 0 && indent > 0; i--) {
-    const line = lines[i]!
-    const own = indentOf(line)
-    if (own > indent) continue
-    if (own === indent) {
-      if (!/^\s*[}\]]/.test(line)) position++
-      continue
-    }
-    const [, key, open] = /^\s*(?:("(?:[^"\\]|\\.)*"): )?([[{])$/.exec(line) ?? []
-    if (open === '[') path.unshift(position)
-    if (key) path.unshift(JSON.parse(key) as string)
-    indent = own
-    position = 0
-  }
-  return path
-}
-
 /** Whether plain JavaScript values hold everything the text says: numbers, repeated keys and order. */
 export function survivesJsonParse(text: string): boolean {
   const node = parseJson(text)

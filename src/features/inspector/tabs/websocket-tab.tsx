@@ -1,10 +1,12 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useState } from 'react'
+import { Code } from '@/components/code-block'
 import { matchesQuery, MIN_QUERY, useFindQuery } from '@/components/find-query'
 import { Highlight } from '@/components/highlight'
 import { SegmentedControl, SegmentedItem } from '@/components/ui/tabs'
-import { formatJson, parseJson } from '@/har/json'
+import { detectLanguage } from '@/har/body'
 import type { Entry, WebSocketMessage } from '@/har/types'
+import { useSource } from '@/hooks/use-source'
 import { cn } from '@/lib/cn'
 import { formatBytes } from '@/lib/format'
 
@@ -12,14 +14,18 @@ type Direction = 'all' | 'send' | 'receive'
 
 function MessageRow({ message, start }: { message: WebSocketMessage; start: number }) {
   const [open, setOpen] = useState(false)
-  const json = open ? parseJson(message.data) : undefined
+  const { data } = message
+  const { source } = useSource(
+    open ? { text: data, language: detectLanguage('', data), layout: 'formatted' } : null,
+  )
   const sent = message.type === 'send'
   return (
     <li className="border-b border-border/60">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="grid w-full grid-cols-[20px_64px_56px_1fr] items-center gap-2 px-3 py-1.5 text-left font-mono text-xs outline-none hover:bg-muted/60 focus-visible:bg-muted"
+        aria-expanded={open}
+        className="grid w-full grid-cols-[20px_64px_56px_1fr] items-start gap-2 px-3 py-1.5 text-left font-mono text-xs outline-none hover:bg-muted/60 focus-visible:bg-muted"
       >
         {sent ? (
           <ArrowUp className="size-3.5 text-success" aria-label="Sent" />
@@ -27,9 +33,9 @@ function MessageRow({ message, start }: { message: WebSocketMessage; start: numb
           <ArrowDown className="size-3.5 text-info" aria-label="Received" />
         )}
         <span className="text-subtle-foreground tabular">+{(message.time - start).toFixed(3)}s</span>
-        <span className="text-right text-subtle-foreground tabular">{formatBytes(message.data.length)}</span>
-        <span className={cn('min-w-0', open ? 'break-all whitespace-pre-wrap' : 'truncate')}>
-          <Highlight text={json ? formatJson(json) : message.data} />
+        <span className="text-right text-subtle-foreground tabular">{formatBytes(data.length)}</span>
+        <span className={cn('min-w-0', open ? 'wrap-anywhere whitespace-pre-wrap' : 'truncate')}>
+          {open && source ? <Code source={source} /> : <Highlight text={data} />}
         </span>
       </button>
     </li>

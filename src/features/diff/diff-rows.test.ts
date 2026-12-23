@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DiffLayout } from '@/store/ui-slice'
-import { buildRows, changedWords, compareLines, markTokens, type DiffRow, type LineRow } from './diff-rows'
+import { buildRows, changedWords, compareLines, type DiffRow, type LineRow } from './diff-rows'
 
 const numbered = (count: number) => Array.from({ length: count }, (_, i) => `line ${i}`)
 
@@ -121,28 +121,5 @@ describe('changedWords', () => {
   it('counts commas only outside JSON', () => {
     expect(words('a', 'a,')).toBeNull()
     expect(words('a', 'a,', false)).toEqual([[], [',']])
-  })
-})
-
-describe('markTokens', () => {
-  const tokens = [
-    { text: '"a"', className: 'key' },
-    { text: ': ' },
-    { text: '"one two"', className: 'string' },
-  ]
-
-  it('cuts tokens where a marked range starts or ends', () => {
-    expect(
-      markTokens(tokens, [
-        [1, 4],
-        [10, 13],
-      ]).map((t) => (t.marked ? `[${t.text}]` : t.text)),
-    ).toEqual(['"', '[a"]', '[:]', ' ', '"one ', '[two]', '"'])
-  })
-
-  it('keeps the text and colors when nothing is marked', () => {
-    expect(markTokens(tokens, [])).toEqual(
-      tokens.map((t) => ({ ...t, className: t.className, marked: false })),
-    )
   })
 })

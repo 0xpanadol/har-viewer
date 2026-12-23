@@ -4,7 +4,7 @@ import { hasChanged, type FieldDiff, type FieldGroup } from '@/har/compare'
 import { cn } from '@/lib/cn'
 import { diffWords, type TextRange } from '@/lib/diff'
 import { formatNumber, pluralize } from '@/lib/format'
-import { CodeLine } from './code-line'
+import { MarkedText } from './code-line'
 
 interface ValueProps {
   value: string | undefined
@@ -25,9 +25,8 @@ function Value({ value, marks, tone }: ValueProps) {
       {value === undefined ? (
         'absent'
       ) : (
-        <CodeLine
+        <MarkedText
           text={value}
-          language="text"
           marks={marks}
           markClassName={tone === 'danger' ? 'rounded-xs bg-danger/28' : 'rounded-xs bg-success/28'}
         />

@@ -23,6 +23,14 @@ function ownsKeys(target: EventTarget | null): boolean {
   )
 }
 
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
+
+/** Whether a key scrolls the text that has the focus, as it does after a click in it. */
+function scrollsText({ key, target }: KeyboardEvent): boolean {
+  const text = target instanceof Element ? target.closest('[data-scroller]') : null
+  return text !== null && text.scrollHeight > text.clientHeight && SCROLL_KEYS.has(key)
+}
+
 function focusById(id: string): boolean {
   const el = document.getElementById(id)
   if (!(el instanceof HTMLInputElement)) return false
@@ -60,6 +68,8 @@ function handleChord(e: KeyboardEvent): boolean {
       void openFromPicker()
       return true
     case 'f':
+      // A dialog is on top of both fields. It has its own, or else the browser's will do.
+      if (s.dialog.type !== 'none') return false
       if (s.inspectorOpen && s.selectedId !== null && focusById(FIND_INPUT_ID)) return true
       focusSearch()
       return true
@@ -168,7 +178,12 @@ export function useGlobalShortcuts(): void {
       }
       const handled = chord
         ? handleChord(e)
-        : !isModKey(e) && !e.altKey && !isEditableTarget(e.target) && !isOverlayOpen() && handleKey(e)
+        : !isModKey(e) &&
+          !e.altKey &&
+          !isEditableTarget(e.target) &&
+          !scrollsText(e) &&
+          !isOverlayOpen() &&
+          handleKey(e)
       if (handled) e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)

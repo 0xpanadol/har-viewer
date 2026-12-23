@@ -3,11 +3,15 @@ import { Button } from '@/components/ui/button'
 import { InputGroup } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { MIN_QUERY } from '@/components/find-query'
+import { formatNumber } from '@/lib/format'
 import { MOD } from '@/lib/platform'
 
+/** Of the inspector, for the shortcut. */
 export const FIND_INPUT_ID = 'inspector-find'
 
 interface FindBarProps {
+  inputId: string
+  placeholder: string
   query: string
   onQueryChange: (query: string) => void
   count: number
@@ -16,7 +20,16 @@ interface FindBarProps {
   onPrevious: () => void
 }
 
-export function FindBar({ query, onQueryChange, count, index, onNext, onPrevious }: FindBarProps) {
+export function FindBar({
+  inputId,
+  placeholder,
+  query,
+  onQueryChange,
+  count,
+  index,
+  onNext,
+  onPrevious,
+}: FindBarProps) {
   const searching = query.length >= MIN_QUERY
   return (
     <div className="shrink-0 border-b px-3 py-2">
@@ -29,7 +42,7 @@ export function FindBar({ query, onQueryChange, count, index, onNext, onPrevious
                 className="px-1 text-xs whitespace-nowrap text-muted-foreground tabular"
                 aria-live="polite"
               >
-                {count ? `${index + 1} of ${count}` : 'No results'}
+                {count ? `${formatNumber(index + 1)} of ${formatNumber(count)}` : 'No results'}
               </span>
             ) : (
               <Kbd className="mr-1 hidden sm:inline-flex">{MOD} F</Kbd>
@@ -68,7 +81,8 @@ export function FindBar({ query, onQueryChange, count, index, onNext, onPrevious
         }
       >
         <input
-          id={FIND_INPUT_ID}
+          id={inputId}
+          data-escape=""
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={(e) => {
@@ -82,7 +96,7 @@ export function FindBar({ query, onQueryChange, count, index, onNext, onPrevious
               else e.currentTarget.blur()
             }
           }}
-          placeholder="Find in headers, payload, response…"
+          placeholder={placeholder}
           spellCheck={false}
           autoComplete="off"
           aria-label="Find in request"

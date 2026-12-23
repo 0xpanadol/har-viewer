@@ -24,9 +24,9 @@ Browser DevTools are great until you need to share a network capture, dig throug
 
 **Inspect**
 
-- **Inspector** — headers, payload (JSON, GraphQL, form, multipart), response, cookies (with URL/base64 decoding), timing and raw JSON, plus WebSocket messages.
-- **Response viewer** — collapsible JSON tree with JSONPath breadcrumbs, syntax-highlighted source view for JSON/HTML/XML/CSS/JS, image previews, copy and download.
-- **Find in request** — `⌘/Ctrl F` searches across the inspector with match count and next/previous navigation.
+- **Inspector** — headers, payload (JSON, GraphQL, form, multipart, XML and more, laid out and in color, with what was sent below it), response, cookies (with URL/base64 decoding), timing and raw JSON, plus WebSocket messages.
+- **Response viewer** — minified JavaScript, CSS, HTML, XML and JSON laid out to be read, or as it was sent. Blocks, elements and lists fold away, JSON shows the path of what you point at, and even a file of several megabytes opens in about a second. Line numbers, wrapping, image previews, copy and download.
+- **Find in request** — `⌘/Ctrl F` searches across the inspector with match count and next/previous navigation. Finds text in all of a response, also in what is folded away, and minified snippets in the formatted code.
 - **Timing breakdown** — each phase (queued, DNS, connect, TLS, send, TTFB, download) drawn where it happened.
 
 **Analyze**
@@ -37,7 +37,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Issues** — automated checks for failed requests, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
 - **Initiators** — the “who requested what” tree from `_initiator` data or Referer headers.
 - **Compare** — load a second HAR to see what broke, got fixed, faster, slower, added, removed or called more often, and which endpoints answer with something else. Open any of them to see exactly what, and step through the rest with `J` / `K`.
-- **Request diff** — two requests next to each other: status, query, headers, and the request and response body line by line, with the changed words marked. JSON, forms and GraphQL queries are laid out first; unchanged parts fold away and say where in the JSON you are. Pictures are shown side by side. Copy any difference as a patch.
+- **Request diff** — two requests next to each other: status, query, headers, and the request and response body line by line, with the changed words marked. JSON, scripts, styles, markup, forms and GraphQL queries are laid out first, so minified files can be compared too; unchanged parts fold away and say where in the JSON you are. Pictures are shown side by side. Copy any difference as a patch.
 
 **Act**
 
@@ -50,7 +50,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 
 **Under the hood**
 
-- Parsing runs in a **Web Worker** with streaming read progress, so huge files never freeze the UI.
+- Parsing, formatting and coloring run in **Web Workers**, with streaming read progress, so huge files never freeze the UI.
 - The session (including deletions) is kept in **IndexedDB**; filters, pins, notes and layout persist across reloads. Every tab has a session of its own; a new tab continues with the last one. Those of the five tabs closed last are kept, and closing a capture deletes its session.
 - Light, dark and system themes; works down to phone widths (sidebar and inspector become sheets).
 - Validation flags malformed entries without blocking the load.
@@ -104,9 +104,10 @@ src/
     export/         compare, initiators, and exporters (HAR, CSV, Postman, snippets). Unit-tested.
   store/            Zustand slices (capture, filters, selection, UI) + memoized selectors
   services/         Side effects: worker parsing, IndexedDB session, exports, replay, URL state
-  workers/          HAR parser Web Worker
+  workers/          Web Workers that parse HAR files, and format and color code
   hooks/            Small reusable hooks (media queries, theme, element size, file drop)
-  lib/              Framework-agnostic helpers (formatting, text comparison, downloads, clipboard, platform)
+  lib/              Framework-agnostic helpers (numbers and dates, text comparison, downloads, platform)
+    code/           Formats, colors, folds and lays out JS, CSS, HTML, XML and JSON. Unit-tested.
   components/
     ui/             Design-system primitives (button, menus, dialog, tabs, command, …)
     *.tsx           Shared app components (status/method labels, key-value lists, charts)

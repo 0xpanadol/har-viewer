@@ -1,150 +1,207 @@
-import { ChevronsDownUp, ChevronsUpDown, Code, Download, ListOrdered, TextWrap } from 'lucide-react'
+import {
+  Braces,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Code,
+  Image,
+  ListOrdered,
+  LoaderCircle,
+  TextWrap,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState, type MouseEvent } from 'react'
-import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl, SegmentedItem, Toggle } from '@/components/ui/tabs'
 import { Tooltip } from '@/components/ui/tooltip'
-import type { Language } from '@/har/body'
-import { formatJson, parseJson } from '@/har/json'
-import { copyText } from '@/lib/clipboard'
-import { formatBytes, formatNumber } from '@/lib/format'
-import { containerPaths } from './json-paths'
-import { JsonTree } from './json-tree'
+import { needsFormatting, type Source } from '@/har/source'
+import type { HarContent } from '@/har/types'
+import { useSource } from '@/hooks/use-source'
+import type { Language } from '@/lib/code/scan'
+import { formatBytes, pluralize } from '@/lib/format'
+import { useAppStore } from '@/store'
+import { ImagePreview } from './image-preview'
+import { JsonPlace } from './json-place'
 import { SourceView } from './source-view'
+import { useFolds, type Folding } from './use-folds'
+import { ViewerToolbar } from './viewer-toolbar'
 
-/** Above these sizes the richer views cost more than they help. */
-const TREE_LIMIT = 400_000
-const SOURCE_LIMIT = 1_500_000
+type View = 'picture' | 'source'
+
+interface ToolbarToggleProps {
+  icon: LucideIcon
+  label: string
+  pressed: boolean
+  onPressedChange: (pressed: boolean) => void
+  /** Whether what it does takes a while, and isn't done yet. */
+  busy?: boolean
+}
+
+function ToolbarToggle({ icon: Icon, label, busy, ...props }: ToolbarToggleProps) {
+  return (
+    <Tooltip content={label}>
+      <Toggle aria-label={label} aria-busy={busy} className="size-7" {...props}>
+        {busy ? <LoaderCircle className="animate-spin" /> : <Icon />}
+      </Toggle>
+    </Tooltip>
+  )
+}
+
+interface SourcePanelProps {
+  source: Source
+  folds: Folding
+  wrap: boolean
+  lineNumbers: boolean
+}
+
+/** A source to read, and for JSON also where in it the user is. */
+function SourcePanel(props: SourcePanelProps) {
+  const { source } = props
+  const hasPaths = source.language === 'json' && source.formatted
+  const [picked, setPicked] = useState<{ source: Source; line: number }>()
+  const [hovered, setHovered] = useState<number>()
+  const pickedLine = picked?.source === source ? picked.line : undefined
+
+  const lineAt = ({ target }: MouseEvent) => {
+    const line = (target as HTMLElement).closest<HTMLElement>('[data-line]')?.dataset.line
+    return line === undefined ? undefined : Number(line)
+  }
+  const onClick = (e: MouseEvent) => {
+    const line = lineAt(e)
+    // It is also a click that ends the selection of text.
+    if (line === undefined || getSelection()?.isCollapsed === false) return
+    if ((e.target as HTMLElement).closest('button')) return
+    setPicked(line === pickedLine ? undefined : { source, line })
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {hasPaths && <JsonPlace source={source} picked={pickedLine} hovered={hovered} />}
+      <div
+        className="min-h-0 flex-1"
+        onMouseOver={hasPaths ? (e) => setHovered(lineAt(e)) : undefined}
+        onMouseLeave={() => setHovered(undefined)}
+        onClick={hasPaths ? onClick : undefined}
+      >
+        <SourceView {...props} label="Response body" picked={pickedLine} />
+      </div>
+    </div>
+  )
+}
 
 interface ResponseViewerProps {
   text: string
   language: Language
+  /** In bytes, or not known if that isn't above zero. */
   size: number
+  /** What the text is a picture of, if it is one. */
+  picture?: HarContent
   onDownload: () => void
 }
 
-export function ResponseViewer({ text, language, size, onDownload }: ResponseViewerProps) {
-  const parsed = language === 'json' ? parseJson(text) : undefined
-  const canTree = (parsed?.type === 'object' || parsed?.type === 'array') && text.length <= TREE_LIMIT
-  const pretty = parsed ? formatJson(parsed) : text
-  const truncated = pretty.length > SOURCE_LIMIT
-  const source = truncated ? pretty.slice(0, SOURCE_LIMIT) : pretty
+/** A body as text, laid out to be easy to read, or as the picture that it describes. */
+export function ResponseViewer({ text, language, size, picture, onDownload }: ResponseViewerProps) {
+  const [view, setView] = useState<View>(picture ? 'picture' : 'source')
+  const [measured, setMeasured] = useState('')
 
-  const [mode, setMode] = useState<'tree' | 'source'>(canTree ? 'tree' : 'source')
-  const [wrap, setWrap] = useState(true)
-  const [lineNumbers, setLineNumbers] = useState(true)
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
-  const [hoverPath, setHoverPath] = useState('')
+  const canFormat = language !== 'text'
+  // What the user chose, for this body only: the next one may be readable as it is.
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  const format = chosen ?? needsFormatting(text, language)
+  const layout = canFormat && format ? 'formatted' : 'original'
+  const { source, pending } = useSource(view === 'source' ? { text, language, layout } : null)
+  const folds = useFolds(source)
+  const isUnformattable = layout === 'formatted' && !pending && source?.formatted === false
 
-  const onToggle = (path: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev)
-      if (next.has(path)) next.delete(path)
-      else next.add(path)
-      return next
-    })
-
-  const onHover = (e: MouseEvent) => {
-    const path = (e.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path
-    if (path && path !== hoverPath) setHoverPath(path)
-  }
-
-  const tree = mode === 'tree' && canTree ? parsed : undefined
-  const lineCount = source.split('\n').length
+  const wrap = useAppStore((s) => s.wrapLines)
+  const setWrap = useAppStore((s) => s.setWrapLines)
+  const lineNumbers = useAppStore((s) => s.lineNumbers)
+  const setLineNumbers = useAppStore((s) => s.setLineNumbers)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b px-3">
-        {canTree && (
+      <ViewerToolbar
+        facts={[
+          view === 'picture' && measured,
+          formatBytes(size > 0 ? size : text.length),
+          source && !pending && pluralize(source.lines.length - 1, 'line'),
+          picture ? 'SVG' : language.toUpperCase(),
+        ]}
+        copy={
+          source?.formatted && !source.cut
+            ? { value: source.text, label: 'Copy formatted body' }
+            : { value: text, label: 'Copy body' }
+        }
+        onDownload={onDownload}
+      >
+        {picture && (
           <SegmentedControl
             type="single"
-            value={mode}
-            onValueChange={(v) => v && setMode(v as 'tree' | 'source')}
+            value={view}
+            onValueChange={(value) => value && setView(value as View)}
             aria-label="Display mode"
           >
-            <SegmentedItem value="tree">Tree</SegmentedItem>
-            <SegmentedItem value="source">
-              <Code /> Source
+            <SegmentedItem value="picture" aria-label="Picture">
+              <Image /> <span className="hidden @md:inline">Picture</span>
+            </SegmentedItem>
+            <SegmentedItem value="source" aria-label="Source">
+              <Code /> <span className="hidden @md:inline">Source</span>
             </SegmentedItem>
           </SegmentedControl>
         )}
-        {tree ? (
+        {view === 'source' && (
           <>
-            <Tooltip content="Expand all">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setCollapsed(new Set())}
-                aria-label="Expand all"
-              >
-                <ChevronsUpDown />
-              </Button>
-            </Tooltip>
-            <Tooltip content="Collapse all">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setCollapsed(new Set(containerPaths(tree).filter((p) => p !== '$')))}
-                aria-label="Collapse all"
-              >
-                <ChevronsDownUp />
-              </Button>
-            </Tooltip>
-          </>
-        ) : (
-          <>
-            <Tooltip content="Wrap lines">
-              <Toggle pressed={wrap} onPressedChange={setWrap} aria-label="Wrap lines" className="size-7">
-                <TextWrap />
-              </Toggle>
-            </Tooltip>
-            <Tooltip content="Line numbers">
-              <Toggle
-                pressed={lineNumbers}
-                onPressedChange={setLineNumbers}
-                aria-label="Line numbers"
-                className="size-7"
-              >
-                <ListOrdered />
-              </Toggle>
-            </Tooltip>
+            {canFormat && (
+              <ToolbarToggle
+                icon={Braces}
+                label={isUnformattable ? 'Nested too deeply to format' : 'Format'}
+                pressed={format && !isUnformattable}
+                onPressedChange={setChosen}
+                busy={pending}
+              />
+            )}
+            <ToolbarToggle icon={TextWrap} label="Wrap lines" pressed={wrap} onPressedChange={setWrap} />
+            <ToolbarToggle
+              icon={ListOrdered}
+              label="Line numbers"
+              pressed={lineNumbers}
+              onPressedChange={setLineNumbers}
+            />
+            {source && source.folds.ends.length > 0 && (
+              <>
+                <Tooltip content="Collapse all">
+                  <Button variant="ghost" size="icon-sm" onClick={folds.foldAll} aria-label="Collapse all">
+                    <ChevronsDownUp />
+                  </Button>
+                </Tooltip>
+                <Tooltip content="Expand all">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={folds.openAll}
+                    disabled={!folds.folded.size}
+                    aria-label="Expand all"
+                  >
+                    <ChevronsUpDown />
+                  </Button>
+                </Tooltip>
+              </>
+            )}
           </>
         )}
-        <span className="ml-auto truncate px-2 text-xs text-subtle-foreground tabular">
-          {formatBytes(size > 0 ? size : text.length)} · {formatNumber(lineCount)} lines ·{' '}
-          {language.toUpperCase()}
-        </span>
-        <CopyButton value={text} label="Copy body" size="icon-sm" />
-        <Tooltip content="Download body">
-          <Button variant="ghost" size="icon-sm" onClick={onDownload} aria-label="Download body">
-            <Download />
-          </Button>
-        </Tooltip>
-      </div>
+      </ViewerToolbar>
 
-      {tree && (
-        <button
-          type="button"
-          onClick={() => hoverPath && copyText(hoverPath, 'JSON path copied')}
-          className="flex h-7 shrink-0 items-center gap-2 truncate border-b bg-muted/40 px-3 text-left font-mono text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:bg-muted"
-          title="Click to copy the JSON path"
-        >
-          {hoverPath || (
-            <span className="font-sans text-subtle-foreground">Hover a value to see its JSON path</span>
-          )}
-        </button>
-      )}
-
-      <div className="min-h-0 flex-1 overflow-auto" onMouseOver={tree ? onHover : undefined}>
-        {tree ? (
-          <JsonTree value={tree} collapsed={collapsed} onToggle={onToggle} />
+      <div className="min-h-0 flex-1">
+        {view === 'picture' && picture ? (
+          <ImagePreview content={picture} onMeasure={setMeasured} />
+        ) : source ? (
+          <SourcePanel source={source} folds={folds} wrap={wrap} lineNumbers={lineNumbers} />
         ) : (
-          <SourceView text={source} language={language} wrap={wrap} lineNumbers={lineNumbers} />
-        )}
-        {truncated && !tree && (
-          <p className="border-t px-3 py-2 text-xs text-muted-foreground">
-            Showing the first {formatBytes(SOURCE_LIMIT)} of {formatBytes(pretty.length)}. Download the body
-            to see everything.
+          <p
+            className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground"
+            role="status"
+          >
+            <LoaderCircle className="size-4 animate-spin" />
+            {layout === 'formatted' ? 'Formatting' : 'Loading'} {formatBytes(text.length)}…
           </p>
         )}
       </div>

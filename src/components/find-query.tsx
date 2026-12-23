@@ -5,6 +5,18 @@ export const FindQueryContext = createContext('')
 
 export const MIN_QUERY = 2
 
+/**
+ * For a view that only draws part of its text, where counting the marks on the page isn't enough: it
+ * counts the matches itself, and brings the active one into view.
+ */
+export interface OwnMatches {
+  active: number
+  /** Null hands the counting back. */
+  setCount: (count: number | null) => void
+}
+
+export const OwnMatchesContext = createContext<OwnMatches | null>(null)
+
 export function useFindQuery(): string {
   return use(FindQueryContext)
 }

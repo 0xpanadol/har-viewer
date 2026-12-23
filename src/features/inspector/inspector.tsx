@@ -1,14 +1,16 @@
 import { MousePointerClick } from 'lucide-react'
-import { useRef, useState, type ComponentType } from 'react'
+import { useState, type ComponentType } from 'react'
 import { ErrorBoundary } from '@/components/error-boundary'
-import { FindQueryContext, MIN_QUERY } from '@/components/find-query'
+import { MIN_QUERY } from '@/components/find-query'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { InspectorTab } from '@/har/search'
 import type { Entry } from '@/har/types'
+import { cn } from '@/lib/cn'
 import { useAppStore } from '@/store'
 import { useSelectedEntry } from '@/store/selectors'
-import { FindBar } from './find-bar'
+import { FindArea } from './find-area'
+import { FIND_INPUT_ID } from './find-bar'
 import { InspectorHeader } from './inspector-header'
 import { inspectorTabs } from './inspector-tabs'
 import { CookiesTab } from './tabs/cookies-tab'
@@ -18,7 +20,6 @@ import { RawTab } from './tabs/raw-tab'
 import { ResponseTab } from './tabs/response-tab'
 import { TimingTab } from './tabs/timing-tab'
 import { WebSocketTab } from './tabs/websocket-tab'
-import { useFindNavigation } from './use-find-navigation'
 
 const TAB_CONTENT: Record<InspectorTab, ComponentType<{ entry: Entry }>> = {
   headers: HeadersTab,
@@ -37,15 +38,13 @@ function InspectorPanel({ entry }: { entry: Entry }) {
   const tab = useAppStore((s) => s.inspectorTab)
   const setTab = useAppStore((s) => s.setInspectorTab)
   // Carry a plain-text request search into the inspector so matches are highlighted immediately.
-  const [query, setQuery] = useState(() => {
+  const [initialQuery] = useState(() => {
     const { query: global, useRegex } = useAppStore.getState()
     return global.length >= MIN_QUERY && !useRegex ? global : ''
   })
 
   const tabs = inspectorTabs(entry)
   const active = tabs.some((t) => t.id === tab) ? tab : 'headers'
-  const panelRef = useRef<HTMLDivElement>(null)
-  const { count, index, next, previous } = useFindNavigation(panelRef, query, active)
   const Content = TAB_CONTENT[active]
 
   return (
@@ -64,28 +63,19 @@ function InspectorPanel({ entry }: { entry: Entry }) {
           ))}
         </TabsList>
       </Tabs>
-      <FindBar
-        query={query}
-        onQueryChange={setQuery}
-        count={count}
-        index={index}
-        onNext={next}
-        onPrevious={previous}
-      />
-      <div
-        ref={panelRef}
+      <FindArea
+        scope={active}
+        inputId={FIND_INPUT_ID}
+        placeholder="Find in headers, payload, response…"
+        initialQuery={initialQuery}
         role="tabpanel"
         aria-label={active}
-        className={
-          SELF_SCROLLING.has(active) ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-0 flex-1 overflow-y-auto'
-        }
+        className={cn('min-h-0 flex-1', SELF_SCROLLING.has(active) ? 'overflow-hidden' : 'overflow-y-auto')}
       >
-        <FindQueryContext value={query}>
-          <ErrorBoundary key={active} label="This tab">
-            <Content entry={entry} />
-          </ErrorBoundary>
-        </FindQueryContext>
-      </div>
+        <ErrorBoundary key={active} label="This tab">
+          <Content entry={entry} />
+        </ErrorBoundary>
+      </FindArea>
     </div>
   )
 }

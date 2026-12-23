@@ -240,14 +240,13 @@
   }
 }
 
-@utility tabular {
-  font-variant-numeric: tabular-nums;
+/* The colors of code are hard to read on those. Not in a layer, so that it takes precedence. */
+mark[data-hl] * {
+  color: inherit;
 }
 
-/* Lets the browser skip layout/paint for off-screen rows in long source views. */
-@utility cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 20px;
+@utility tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 @utility scrollbar-none {

@@ -23,7 +23,7 @@ export function RawTab({ entry }: { entry: Entry }) {
           <Copy /> Copy full JSON
         </Button>
       </div>
-      <CodeBlock content={JSON.stringify(display, null, 2)} className="[&_pre]:max-h-none" />
+      <CodeBlock content={JSON.stringify(display)} language="json" className="[&_pre]:max-h-none" />
     </div>
   )
 }
