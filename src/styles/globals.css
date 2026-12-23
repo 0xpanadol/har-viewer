@@ -259,6 +259,51 @@ mark[data-hl] * {
   }
 }
 
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-start {
+  to {
+    --fade-start: 2rem;
+  }
+}
+
+@keyframes fade-end {
+  from {
+    --fade-end: 2rem;
+  }
+}
+
+/* Fades out the sides that there is more on, in browsers that can tell. */
+@utility scroll-fade-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start) calc(100% - var(--fade-end)),
+    transparent
+  );
+  @supports (animation-timeline: scroll()) {
+    /* The shorthand would be built with a duration of 0, which ends it right away. */
+    animation-name: fade-start, fade-end;
+    animation-duration: 1ms;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self x);
+    animation-range:
+      0 2rem,
+      calc(100% - 2rem) 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

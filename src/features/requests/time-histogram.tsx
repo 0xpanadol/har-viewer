@@ -84,20 +84,23 @@ export function TimeHistogram() {
 
   return (
     <div className="shrink-0 border-b px-3 pt-2 pb-1.5">
-      <div className="flex h-5 items-center gap-3 text-xs">
-        <span className="font-medium">Requests over time</span>
-        <Legend items={SERIES} className="hidden md:flex" />
-        <span className="ml-auto text-subtle-foreground">{timeWindow ? null : 'Drag to filter by time'}</span>
-        {timeWindow && (
-          <button
-            type="button"
-            onClick={() => setTimeWindow(null)}
-            className="inline-flex h-5 items-center gap-1 rounded-md bg-primary/10 px-1.5 text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring/40"
-          >
-            {formatDuration(timeWindow[0])} – {formatDuration(timeWindow[1])}
-            <X className="size-3" />
-          </button>
-        )}
+      <div className="@container">
+        <div className="flex h-5 items-center gap-3 overflow-hidden text-xs whitespace-nowrap">
+          <span className="font-medium">Requests over time</span>
+          <Legend items={SERIES} className="hidden @xl:flex" />
+          {timeWindow ? (
+            <button
+              type="button"
+              onClick={() => setTimeWindow(null)}
+              className="ml-auto inline-flex h-5 items-center gap-1 rounded-md bg-primary/10 px-1.5 text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
+            >
+              {formatDuration(timeWindow[0])} – {formatDuration(timeWindow[1])}
+              <X className="size-3" />
+            </button>
+          ) : (
+            <span className="ml-auto truncate text-subtle-foreground">Drag to filter by time</span>
+          )}
+        </div>
       </div>
 
       <div

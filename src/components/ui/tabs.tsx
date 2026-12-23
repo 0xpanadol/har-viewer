@@ -1,14 +1,32 @@
 import { Tabs as Primitive, ToggleGroup, Toggle as TogglePrimitive } from 'radix-ui'
-import type { ComponentProps } from 'react'
+import { createContext, use, useEffect, useRef, type ComponentProps } from 'react'
 import { cn } from '@/lib/cn'
 
-export const Tabs = Primitive.Root
+const ActiveTab = createContext<string | undefined>(undefined)
 
-/** Underline tabs — primary navigation within a surface. */
+export function Tabs(props: ComponentProps<typeof Primitive.Root>) {
+  return (
+    <ActiveTab value={props.value}>
+      <Primitive.Root {...props} />
+    </ActiveTab>
+  )
+}
+
+/** Underline tabs — primary navigation within a surface. Keeps the active one in view. */
 export function TabsList({ className, ...props }: ComponentProps<typeof Primitive.List>) {
+  const active = use(ActiveTab)
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const tab = listRef.current?.querySelector('[data-state=active]')
+    tab?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [active])
   return (
     <Primitive.List
-      className={cn('scrollbar-none flex h-10 shrink-0 items-stretch gap-4 overflow-x-auto', className)}
+      ref={listRef}
+      className={cn(
+        'scrollbar-none flex h-10 shrink-0 items-stretch gap-4 overflow-x-auto scroll-fade-x',
+        className,
+      )}
       {...props}
     />
   )
