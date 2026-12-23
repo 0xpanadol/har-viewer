@@ -71,3 +71,31 @@ export function buildInitiatorTree(entries: readonly Entry[]): InitiatorNode[] {
   roots.forEach(measure)
   return roots
 }
+
+/** A row of the tree as it is shown. */
+export interface InitiatorRow {
+  node: InitiatorNode
+  /** How many requests are above it in its branch. */
+  depth: number
+  /** Which one it is of those with the same parent, counted from 1. */
+  position: number
+  siblings: number
+  /** The index of the row above that it belongs to, or -1. */
+  parent: number
+}
+
+/** The rows of a tree from top to bottom, without what is in the branches that are collapsed. */
+export function initiatorRows(
+  tree: readonly InitiatorNode[],
+  collapsed: ReadonlySet<number>,
+): InitiatorRow[] {
+  const rows: InitiatorRow[] = []
+  const add = (nodes: readonly InitiatorNode[], depth: number, parent: number) => {
+    nodes.forEach((node, i) => {
+      rows.push({ node, depth, position: i + 1, siblings: nodes.length, parent })
+      if (!collapsed.has(node.entry.id)) add(node.children, depth + 1, rows.length - 1)
+    })
+  }
+  add(tree, 0, -1)
+  return rows
+}
