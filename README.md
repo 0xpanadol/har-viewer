@@ -41,13 +41,13 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Zoom** — take a closer look at any part of the waterfall or timeline, down to a millisecond: drag across it (which also tells how long it took), scroll with `⌘/Ctrl`, pinch, or press `+` and `−`. `Z` or a double click zooms to one request. The rows follow to what is on the chart, and arrows show which way the other requests are.
 - **Overview** — for the whole capture or one page: totals, load times page by page, status and content-type breakdowns, a group-by pivot table, caching in the browser and on the CDN, compression, protocol and average-timing insights, slowest and largest requests.
 - **Issues** — automated checks for failed and interrupted requests, GraphQL errors, expired tokens, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
-- **Initiators** — the “who requested what” tree from `_initiator` data, the call stacks in it, or Referer headers.
+- **Initiators** — the “who requested what” tree from `_initiator` data, the call stacks in it, or Referer headers. Walk it with the arrow keys.
 - **Compare** — load a second HAR, or pick one of your recent captures, to see what broke, got fixed, faster, slower, added, removed or called more often, and which endpoints answer with something else. Open any of them to see exactly what, and step through the rest with `J` / `K`.
 - **Request diff** — two requests next to each other: status, query, headers, and the request and response body line by line, with the changed words marked. JSON, scripts, styles, markup, forms and GraphQL queries are laid out first, so minified files can be compared too; unchanged parts fold away and say where in the JSON you are. Pictures are shown side by side. Copy any difference as a patch.
 
 **Act**
 
-- **Copy as** cURL, fetch, axios, Python requests, HTTPie, wget or PowerShell (properly shell-quoted).
+- **Copy as** cURL, fetch, axios, Python requests, HTTPie, wget or PowerShell, properly quoted and sending what was captured: cookies, forms, uploads and line breaks included.
 - **Export** HAR, sanitized HAR (credentials, cookies, secret-looking payloads and query params redacted), CSV, Postman collection, or cookies (Netscape `cookies.txt` / JSON) — for ticked rows or everything visible.
 - **Bulk actions** — tick rows (Shift-click for ranges) for export, diff or delete. Deletes are undoable.
 - **Edit and resend** (`R`) — change the method, URL, query, headers or body of a request and send it, as often as it takes, next to what the original got. Forms and GraphQL queries are edited by field, parameters and headers can be switched off or pasted in bulk, any response can be compared with the original line by line, and the edited request copies as cURL, fetch and so on. What you don't touch is sent exactly as captured. Requests go out from your browser, so the server has to allow other sites (CORS), and nothing is sent until you press Send.
@@ -143,7 +143,7 @@ src/
 
 ### Design system notes
 
-All colors are semantic tokens in `src/styles/globals.css`, defined separately for light and dark. Chart colors (timing phases, status series) were checked for color-vision-deficiency separation and contrast in both modes. Status is never communicated by color alone — codes, labels and icons always accompany it.
+All colors are semantic tokens in `src/styles/globals.css`, defined separately for light and dark. Chart colors (timing phases, status series) were checked for color-vision-deficiency separation and contrast in both modes. Each kind of status has one color everywhere: green for success, blue for redirects, yellow for client errors, red for server errors and failures. Status is never communicated by color alone — codes, labels and icons always accompany it.
 
 ## Live streaming & embedding
 
