@@ -39,10 +39,10 @@ import {
   openSample,
   persistSession,
 } from '@/services/capture'
-import { copyUrls, deleteEntries } from '@/services/entry-actions'
+import { copyUrls, deleteEntries, deleteSelection } from '@/services/entry-actions'
 import { EXPORT_FORMATS, exportEntries, exportTarget } from '@/services/export'
 import { useAppStore, type AppState } from '@/store'
-import { selectSelectedEntry, selectVisibleEntries } from '@/store/selectors'
+import { selectSelectedEntry, selectVisibleCheckedIds, selectVisibleEntries } from '@/store/selectors'
 import { VIEWS } from '../shell/views'
 
 export interface Command {
@@ -70,6 +70,7 @@ export async function openFromPicker(): Promise<void> {
 export function buildCommands(state: AppState): CommandGroup[] {
   const selected = selectSelectedEntry(state)
   const checkedCount = state.checkedIds.length
+  const deletable = selectVisibleCheckedIds(state).length
   const target = checkedCount ? `${checkedCount} selected` : `${selectVisibleEntries(state).length} visible`
 
   const groups: CommandGroup[] = [
@@ -183,11 +184,15 @@ export function buildCommands(state: AppState): CommandGroup[] {
               icon: Link,
               run: () => copyUrls(exportTarget().entries),
             },
+          ]
+        : []),
+      ...(deletable
+        ? [
             {
               id: 's-delete',
-              label: `Delete ${target}`,
+              label: `Delete ${deletable} selected`,
               icon: Trash,
-              run: () => deleteEntries(store().checkedIds),
+              run: () => void deleteSelection(),
             },
           ]
         : []),

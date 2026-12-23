@@ -8,7 +8,7 @@ import { copyText } from '@/lib/clipboard'
 import { downloadBlob } from '@/lib/download'
 import { pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
-import { selectVisibleEntries } from '@/store/selectors'
+import { selectVisibleCheckedIds, selectVisibleEntries } from '@/store/selectors'
 import { hostHooks, isStreamConnected, streamDelete } from './stream'
 
 export const copyUrl = (entry: Entry) => copyText(entry.url, 'URL copied')
@@ -73,6 +73,15 @@ export function deleteEntries(ids: readonly number[]): void {
   toast(`Deleted ${pluralize(ids.length, 'request')}`, {
     action: { label: 'Undo', onClick: () => undoDelete() },
   })
+}
+
+/** Deletes the ticked rows that are on screen or, without any, the selected row. */
+export function deleteSelection(): boolean {
+  const state = useAppStore.getState()
+  const ticked = selectVisibleCheckedIds(state)
+  const ids = ticked.length ? ticked : state.selectedId === null ? [] : [state.selectedId]
+  deleteEntries(ids)
+  return ids.length > 0
 }
 
 export function undoDelete(): void {

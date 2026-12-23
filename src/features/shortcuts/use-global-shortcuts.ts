@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { isEditableTarget, isModKey, isOverlayOpen } from '@/lib/platform'
 import { persistSession } from '@/services/capture'
-import { deleteEntries, undoDelete } from '@/services/entry-actions'
+import { deleteSelection, undoDelete } from '@/services/entry-actions'
 import { moveSelection } from '@/services/navigation'
 import { useAppStore } from '@/store'
 import { selectSelectedEntry } from '@/store/selectors'
@@ -126,6 +126,9 @@ function handleKey(e: KeyboardEvent): boolean {
     case ']':
       cycleInspectorTab(e.key === ']' ? 1 : -1)
       return true
+    case 'Delete':
+    case 'Backspace':
+      return deleteSelection()
   }
 
   if (selected === null) return false
@@ -138,10 +141,6 @@ function handleKey(e: KeyboardEvent): boolean {
       return true
     case 'n':
       s.openDialog({ type: 'note', entryId: selected })
-      return true
-    case 'Delete':
-    case 'Backspace':
-      deleteEntries(s.checkedIds.length ? s.checkedIds : [selected])
       return true
   }
   return false

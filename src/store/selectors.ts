@@ -88,6 +88,14 @@ export const selectPinnedSet = (s: AppState) => pinnedSet(s.pinnedIds)
 export const selectVisibleEntries = (s: AppState): Entry[] =>
   visible(selectFilteredEntries(s), s.timeWindow, s.range.start, s.sort, selectPinnedSet(s))
 
+const checkedAmong = memoizeOne((entries: Entry[], checked: ReadonlySet<number>) =>
+  entries.filter((e) => checked.has(e.id)).map((e) => e.id),
+)
+
+/** Ticks outlive filter changes, so some may be out of sight. Deleting only ever applies to these. */
+export const selectVisibleCheckedIds = (s: AppState): number[] =>
+  s.checkedIds.length ? checkedAmong(selectVisibleEntries(s), selectCheckedSet(s)) : s.checkedIds
+
 const byId = memoizeOne((entries: Entry[]) => new Map(entries.map((e) => [e.id, e])))
 export const selectEntryMap = (s: AppState) => byId(s.entries)
 

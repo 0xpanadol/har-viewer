@@ -8,16 +8,19 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { formatNumber } from '@/lib/format'
-import { copyUrls, deleteEntries } from '@/services/entry-actions'
+import { copyUrls, deleteSelection } from '@/services/entry-actions'
 import { exportEntries, exportTarget } from '@/services/export'
 import { useAppStore } from '@/store'
+import { selectVisibleCheckedIds } from '@/store/selectors'
 
 /** Floating bulk-action bar (Linear/Gmail pattern) shown while rows are ticked. */
 export function SelectionBar() {
   const checkedIds = useAppStore((s) => s.checkedIds)
+  const visible = useAppStore((s) => selectVisibleCheckedIds(s).length)
   const clearChecked = useAppStore((s) => s.clearChecked)
   const openDialog = useAppStore((s) => s.openDialog)
   if (!checkedIds.length) return null
+  const hidden = checkedIds.length - visible
 
   const exportAs = (format: Parameters<typeof exportEntries>[0]) =>
     exportEntries(format, exportTarget().entries, 'selected')
@@ -31,6 +34,9 @@ export function SelectionBar() {
       <div className="pointer-events-auto flex animate-in items-center gap-1 rounded-xl bg-popover p-1.5 shadow-overlay fade-in-0 slide-in-from-bottom-2">
         <span className="px-2 text-xs font-medium whitespace-nowrap tabular">
           {formatNumber(checkedIds.length)} selected
+          {hidden > 0 && (
+            <span className="font-normal text-muted-foreground"> · {formatNumber(hidden)} hidden</span>
+          )}
         </span>
         <span className="h-5 w-px bg-border" />
         <Button variant="ghost" size="sm" onClick={() => exportAs('har')}>
@@ -72,8 +78,15 @@ export function SelectionBar() {
             <GitCompareArrows /> Diff
           </Button>
         )}
-        <Button variant="danger" size="sm" onClick={() => deleteEntries(checkedIds)}>
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={visible === 0}
+          onClick={deleteSelection}
+          title={hidden > 0 ? 'Requests hidden by the current filters are not deleted' : undefined}
+        >
           <Trash /> <span className="hidden sm:inline">Delete</span>
+          {hidden > 0 && visible > 0 && formatNumber(visible)}
         </Button>
         <span className="h-5 w-px bg-border" />
         <Tooltip content="Clear selection" shortcut={['Esc']}>
