@@ -50,6 +50,7 @@ function openTestCapture(entries: HarEntry[], ids?: number[]) {
 describe('unsaved changes', () => {
   const open = () => {
     const useTestStore = openTestCapture([harEntry(), harEntry(), harEntry()])
+    useTestStore.getState().markSaved(useTestStore.getState().entries)
     return {
       isDirty: () => selectIsDirty(useTestStore.getState()),
       remove: (id: number) => useTestStore.getState().removeEntries([id], null),

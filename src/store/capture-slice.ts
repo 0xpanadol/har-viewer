@@ -42,7 +42,7 @@ export interface CaptureSlice {
   log: HarLog | null
   entries: Entry[]
   range: CaptureRange
-  /** The entries the saved session holds; null when there is nothing to save (no capture, or live). */
+  /** The entries the saved session holds; null without one (no capture, live, or first save pending). */
   savedEntries: Entry[] | null
   undoStack: Entry[][]
   comparison: Comparison | null
@@ -98,7 +98,7 @@ export const createCaptureSlice: SliceCreator<CaptureSlice> = (set, get) => ({
       fileName,
       entries,
       range: captureRange(entries),
-      savedEntries: entries,
+      savedEntries: restore ? entries : null,
       undoStack: [],
       comparison: null,
       loading: null,

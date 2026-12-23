@@ -1,9 +1,10 @@
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { harEntry } from '@/har/test-utils'
 import { useAppStore } from '@/store'
 import { selectIsDirty } from '@/store/selectors'
 import { persistSession } from './capture'
-import { writeSession } from './session'
+import { clearSession, writeSession } from './session'
 
 vi.hoisted(() => {
   // The app store binds to localStorage on import; Node has no usable one.
@@ -16,6 +17,7 @@ vi.hoisted(() => {
 })
 
 vi.mock('./session', () => ({ writeSession: vi.fn(), readSession: vi.fn(), clearSession: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const store = useAppStore.getState
 const isDirty = () => selectIsDirty(store())
@@ -31,7 +33,9 @@ function holdWrite() {
 
 describe('persistSession', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     vi.mocked(writeSession).mockReset().mockResolvedValue()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     openCapture('first.har')
   })
 
@@ -58,6 +62,50 @@ describe('persistSession', () => {
     openCapture('second.har')
     finishWrite()
     await saving
+    expect(store().savedEntries).toBeNull()
+  })
+
+  it('replaces the previous capture, but keeps its own last save while saving again', async () => {
+    await persistSession()
+    expect(clearSession).toHaveBeenCalledOnce()
+    expect(vi.mocked(clearSession).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(writeSession).mock.invocationCallOrder[0]!,
+    )
+    store().removeEntries([0], null)
+    await persistSession()
+    expect(clearSession).toHaveBeenCalledOnce()
+  })
+
+  it('reports a failed save and leaves the changes unsaved until a retry works', async () => {
+    await persistSession()
+    store().removeEntries([0], null)
+    vi.mocked(writeSession).mockRejectedValueOnce(new DOMException('', 'QuotaExceededError'))
+    await persistSession({ notify: true })
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(vi.mocked(toast.error).mock.lastCall?.[1]?.description).toMatch(/out of browser storage/)
+    expect(isDirty()).toBe(true)
+
+    await persistSession({ notify: true })
+    expect(toast.success).toHaveBeenCalledOnce()
     expect(isDirty()).toBe(false)
+  })
+
+  it('reports a capture that could not be saved when it was opened', async () => {
+    // IndexedDB rejects with null when a transaction aborts without a cause.
+    vi.mocked(writeSession).mockRejectedValueOnce(null)
+    await persistSession()
+    expect(toast.error).toHaveBeenCalledOnce()
+    expect(isDirty()).toBe(true)
+  })
+
+  it('stays quiet about a failed save of a capture that is no longer open', async () => {
+    let fail = () => {}
+    vi.mocked(writeSession).mockReturnValueOnce(new Promise<void>((_, reject) => (fail = () => reject(null))))
+    const saving = persistSession()
+    openCapture('second.har')
+    fail()
+    await saving
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(store().savedEntries).toBeNull()
   })
 })

@@ -13,6 +13,10 @@ import { applyCriteriaFromHash } from './url-state'
 const store = () => useAppStore.getState()
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+const isQuotaError = (error: unknown) => error instanceof Error && error.name === 'QuotaExceededError'
+
+/** Shared by success and failure, so a retry replaces the earlier outcome instead of stacking. */
+const SAVE_TOAST_ID = 'session-save'
 
 async function parseWithProgress(file: File): Promise<HarLog> {
   const detail = formatBytes(file.size)
@@ -33,19 +37,48 @@ async function parseWithProgress(file: File): Promise<HarLog> {
   return log
 }
 
+function reportFailedSave(error: unknown): void {
+  // Nothing of this capture is stored yet, so all of it counts as unsaved.
+  if (store().savedEntries === null) store().markSaved([])
+  const reason = isQuotaError(error)
+    ? 'This site is out of browser storage.'
+    : 'The browser refused to store it.'
+  toast.error('Couldn’t save the session', {
+    id: SAVE_TOAST_ID,
+    description: `${reason} Anything unsaved is lost on reload.`,
+    duration: 8000,
+  })
+}
+
 /** Commits the current capture (including deletions) so a reload restores it. */
 export async function persistSession({ notify = false } = {}): Promise<void> {
-  const { log, entries, fileName, source } = store()
+  const { log, entries, fileName, source, savedEntries } = store()
   if (!log || source === 'live') return
-  await writeSession({
-    fileName,
-    log: withEntries(log, entries),
-    ids: entries.map((e) => e.id),
-    savedAt: Date.now(),
-  })
+  // First save of this capture: drop the previous one, or a failed write would restore it on reload.
+  // IndexedDB runs these in the order they are issued, so there is no need to wait.
+  if (savedEntries === null) void clearSession()
+  try {
+    await writeSession({
+      fileName,
+      log: withEntries(log, entries),
+      ids: entries.map((e) => e.id),
+      savedAt: Date.now(),
+    })
+  } catch (error) {
+    console.warn('Could not persist session to IndexedDB', error)
+    if (store().log === log) reportFailedSave(error)
+    return
+  }
   // Another capture may have been opened while this one was being written.
-  if (store().log === log) store().markSaved(entries)
-  if (notify) toast.success('Session saved', { description: 'Deletions are kept across reloads.' })
+  if (store().log !== log) return
+  store().markSaved(entries)
+  if (notify) {
+    toast.success('Session saved', {
+      id: SAVE_TOAST_ID,
+      description: 'Deletions are kept across reloads.',
+      duration: 3200,
+    })
+  }
 }
 
 /** First capture of the visit keeps filters from a shared link; later opens start clean. */

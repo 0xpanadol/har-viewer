@@ -13,12 +13,9 @@ export interface StoredSession {
   savedAt: number
 }
 
+/** Rejects when the browser refuses the write, e.g. over quota, so callers can tell the user. */
 export async function writeSession(session: StoredSession): Promise<void> {
-  try {
-    await set(KEY, session, store)
-  } catch (error) {
-    console.warn('Could not persist session to IndexedDB', error)
-  }
+  await set(KEY, session, store)
 }
 
 export async function readSession(): Promise<StoredSession | null> {
