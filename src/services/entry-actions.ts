@@ -1,9 +1,11 @@
 import { toast } from 'sonner'
-import { responseText } from '@/har/decode'
+import { responseBytes, responseText } from '@/har/decode'
 import type { SnippetFormat } from '@/har/export/snippets'
 import { toCookieHeader } from '@/har/export/tabular'
+import { responseFileName } from '@/har/file-name'
 import type { Entry } from '@/har/types'
 import { copyText } from '@/lib/clipboard'
+import { downloadBlob } from '@/lib/download'
 import { pluralize } from '@/lib/format'
 import { useAppStore } from '@/store'
 import { selectVisibleEntries } from '@/store/selectors'
@@ -18,6 +20,13 @@ export function copyResponseBody(entry: Entry) {
   const body = responseText(entry.raw.response?.content)
   if (!body) return toast.error('This response has no captured body')
   return copyText(body, 'Response body copied')
+}
+
+/** Saves the body byte for byte; the text on screen is a decoding that would corrupt binary files. */
+export function downloadResponseBody(entry: Entry): void {
+  const content = entry.raw.response?.content
+  if (!content) return
+  downloadBlob(new Blob([responseBytes(content)], { type: content.mimeType }), responseFileName(entry))
 }
 
 export const copyRequestHeaders = (entry: Entry) =>

@@ -1,9 +1,7 @@
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { base64ToBytes } from '@/har/decode'
 import type { HarContent } from '@/har/types'
-import { downloadBlob } from '@/lib/download'
 import { formatBytes } from '@/lib/format'
 
 function imageSource(content: HarContent): string {
@@ -11,17 +9,8 @@ function imageSource(content: HarContent): string {
   return `data:${content.mimeType};charset=utf-8,${encodeURIComponent(content.text ?? '')}`
 }
 
-export function ImagePreview({ content }: { content: HarContent }) {
+export function ImagePreview({ content, onDownload }: { content: HarContent; onDownload: () => void }) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
-  const extension = content.mimeType.split('/')[1]?.replace(/\+.*$/, '') || 'img'
-
-  const download = () => {
-    const bytes =
-      content.encoding === 'base64'
-        ? base64ToBytes(content.text ?? '')
-        : new TextEncoder().encode(content.text ?? '')
-    downloadBlob(new Blob([bytes], { type: content.mimeType }), `response.${extension}`)
-  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -33,7 +22,7 @@ export function ImagePreview({ content }: { content: HarContent }) {
           </span>
         )}
         <span className="tabular">{formatBytes(content.size)}</span>
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={download}>
+        <Button variant="ghost" size="sm" className="ml-auto" onClick={onDownload}>
           <Download /> Download
         </Button>
       </div>

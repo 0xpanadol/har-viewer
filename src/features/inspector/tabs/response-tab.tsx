@@ -2,6 +2,7 @@ import { FileX } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
 import { responseText } from '@/har/decode'
 import type { Entry } from '@/har/types'
+import { downloadResponseBody } from '@/services/entry-actions'
 import { ImagePreview } from '../response/image-preview'
 import { ResponseViewer } from '../response/response-viewer'
 import { detectLanguage } from '../response/syntax'
@@ -19,7 +20,8 @@ export function ResponseTab({ entry }: { entry: Entry }) {
   }
 
   const mime = content.mimeType ?? ''
-  if (/^image\//i.test(mime)) return <ImagePreview content={content} />
+  const download = () => downloadResponseBody(entry)
+  if (/^image\//i.test(mime)) return <ImagePreview content={content} onDownload={download} />
 
   const text = responseText(content)
   return (
@@ -27,8 +29,8 @@ export function ResponseTab({ entry }: { entry: Entry }) {
       key={entry.id}
       text={text}
       language={detectLanguage(mime, text)}
-      mimeType={mime}
       size={content.size}
+      onDownload={download}
     />
   )
 }

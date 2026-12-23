@@ -6,7 +6,6 @@ import { SegmentedControl, SegmentedItem, Toggle } from '@/components/ui/tabs'
 import { Tooltip } from '@/components/ui/tooltip'
 import { formatJson, parseJson } from '@/har/json'
 import { copyText } from '@/lib/clipboard'
-import { downloadText } from '@/lib/download'
 import { formatBytes, formatNumber } from '@/lib/format'
 import { containerPaths } from './json-paths'
 import { JsonTree } from './json-tree'
@@ -17,23 +16,14 @@ import type { Language } from './syntax'
 const TREE_LIMIT = 400_000
 const SOURCE_LIMIT = 1_500_000
 
-const EXTENSIONS: Record<Language, string> = {
-  json: 'json',
-  html: 'html',
-  xml: 'xml',
-  css: 'css',
-  js: 'js',
-  text: 'txt',
-}
-
 interface ResponseViewerProps {
   text: string
   language: Language
-  mimeType: string
   size: number
+  onDownload: () => void
 }
 
-export function ResponseViewer({ text, language, mimeType, size }: ResponseViewerProps) {
+export function ResponseViewer({ text, language, size, onDownload }: ResponseViewerProps) {
   const parsed = language === 'json' ? parseJson(text) : undefined
   const canTree = (parsed?.type === 'object' || parsed?.type === 'array') && text.length <= TREE_LIMIT
   const pretty = parsed ? formatJson(parsed) : text
@@ -126,12 +116,7 @@ export function ResponseViewer({ text, language, mimeType, size }: ResponseViewe
         </span>
         <CopyButton value={text} label="Copy body" size="icon-sm" />
         <Tooltip content="Download body">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => downloadText(text, `response.${EXTENSIONS[language]}`, mimeType || 'text/plain')}
-            aria-label="Download body"
-          >
+          <Button variant="ghost" size="icon-sm" onClick={onDownload} aria-label="Download body">
             <Download />
           </Button>
         </Tooltip>

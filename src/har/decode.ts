@@ -1,4 +1,5 @@
 import { formatJson, parseJson } from './json'
+import type { HarContent } from './types'
 
 const PRINTABLE = /^[\x20-\x7E\r\n\t]+$/
 const BASE64_TOKEN = /^[A-Za-z0-9+/=_-]{20,}$/
@@ -40,8 +41,22 @@ export function decodeHint(value: string): { kind: 'url' | 'base64'; text: strin
   return null
 }
 
+type Body = Pick<HarContent, 'text' | 'encoding'>
+
+/** The response body as the bytes that were received, for saving to a file. */
+export function responseBytes({ text = '', encoding }: Body): Uint8Array<ArrayBuffer> {
+  if (encoding === 'base64') {
+    try {
+      return base64ToBytes(text)
+    } catch {
+      /* mislabelled — save the text as it is */
+    }
+  }
+  return new TextEncoder().encode(text)
+}
+
 /** Decodes a response body honoring `encoding: base64`. */
-export function responseText(content: { text?: string; encoding?: string } | undefined): string {
+export function responseText(content: Body | undefined): string {
   if (!content?.text) return ''
   if (content.encoding !== 'base64') return content.text
   const decoded = tryDecodeBase64(content.text)
