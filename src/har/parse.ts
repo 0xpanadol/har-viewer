@@ -19,13 +19,14 @@ export function findHeader(headers: HarNameValue[] | undefined, name: string): s
   return headers?.find((h) => h.name.toLowerCase() === lower)?.value
 }
 
+/** First match wins: `image` precedes `xml` so that image/svg+xml counts as an image. */
 const TYPE_PATTERNS: ReadonlyArray<[RegExp, string]> = [
   [/json/i, 'json'],
   [/javascript|ecmascript/i, 'js'],
   [/css/i, 'css'],
   [/html/i, 'html'],
-  [/xml/i, 'xml'],
   [/image/i, 'img'],
+  [/xml/i, 'xml'],
   [/font/i, 'font'],
   [/video/i, 'video'],
   [/audio/i, 'audio'],

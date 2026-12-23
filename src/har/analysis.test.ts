@@ -3,9 +3,17 @@ import { diffCaptures, diffHeaders } from './compare'
 import { profilePerformance } from './metrics'
 import { buildInitiatorTree } from './initiators'
 import { detectIssues, type IssueCheck } from './issues'
-import { captureRange, entryStatusGroup, growRange, normalizeLog, statusGroup, toEntries } from './parse'
+import {
+  captureRange,
+  entryStatusGroup,
+  growRange,
+  normalizeLog,
+  resourceType,
+  statusGroup,
+  toEntries,
+} from './parse'
 import { createSampleLog } from './sample'
-import { entry } from './test-utils'
+import { entry, harEntry } from './test-utils'
 import { phaseSegments } from './timings'
 
 describe('parse', () => {
@@ -21,6 +29,20 @@ describe('parse', () => {
     expect(statusGroup(204)).toBe('2xx')
     expect(statusGroup(304)).toBe('3xx')
     expect(statusGroup(599)).toBe('5xx')
+  })
+
+  it.each([
+    ['image/svg+xml', 'img'],
+    ['image/svg+xml; charset=utf-8', 'img'],
+    ['image/png', 'img'],
+    ['application/xhtml+xml', 'html'],
+    ['application/rss+xml', 'xml'],
+    ['text/xml', 'xml'],
+    ['application/ld+json', 'json'],
+    ['text/javascript', 'js'],
+    ['application/x-www-form-urlencoded', 'form'],
+  ])('labels %s as %s', (mime, label) => {
+    expect(resourceType(harEntry({ mime }))).toBe(label)
   })
 
   it('restores stable ids only when they align with the entries', () => {
