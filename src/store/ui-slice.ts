@@ -75,6 +75,8 @@ export interface UiSlice {
   inspectorOpen: boolean
   inspectorTab: InspectorTab
   sidebarOpen: boolean
+  /** The filters on a narrow screen, where they cover the list. They never start out open there. */
+  filterSheetOpen: boolean
   columns: Record<ColumnId, boolean>
   columnWidths: ColumnWidths
   urlPreviews: boolean
@@ -98,6 +100,7 @@ export interface UiSlice {
   setInspectorOpen: (open: boolean) => void
   setInspectorTab: (tab: InspectorTab) => void
   setSidebarOpen: (open: boolean) => void
+  setFilterSheetOpen: (open: boolean) => void
   toggleColumn: (column: ColumnId) => void
   /** Replaces all of them; an empty object gives every column its usual width. */
   setColumnWidths: (widths: ColumnWidths) => void
@@ -122,6 +125,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   inspectorOpen: false,
   inspectorTab: 'headers',
   sidebarOpen: true,
+  filterSheetOpen: false,
   columns: DEFAULT_COLUMNS,
   columnWidths: {},
   urlPreviews: true,
@@ -140,6 +144,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   setInspectorOpen: (inspectorOpen) => set({ inspectorOpen: inspectorOpen && get().selectedId !== null }),
   setInspectorTab: (inspectorTab) => set({ inspectorTab }),
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
+  setFilterSheetOpen: (filterSheetOpen) => set({ filterSheetOpen }),
   toggleColumn: (column) => set({ columns: { ...get().columns, [column]: !get().columns[column] } }),
   setColumnWidths: (columnWidths) => set({ columnWidths }),
   setUrlPreviews: (urlPreviews) => set({ urlPreviews }),

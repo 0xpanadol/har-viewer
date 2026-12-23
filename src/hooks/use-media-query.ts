@@ -13,4 +13,7 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /** Desktop layout: persistent sidebar + resizable inspector. Below this they become sheets. */
-export const useIsDesktop = () => useMediaQuery('(min-width: 1024px)')
+const DESKTOP = '(min-width: 1024px)'
+
+export const useIsDesktop = () => useMediaQuery(DESKTOP)
+export const isDesktop = () => window.matchMedia(DESKTOP).matches

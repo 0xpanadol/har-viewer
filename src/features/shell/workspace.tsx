@@ -85,8 +85,8 @@ function DesktopWorkspace({ filtered }: { filtered: boolean }) {
 
 /** Narrow screens: the sidebar and inspector become sheets over the active view. */
 function CompactWorkspace({ filtered }: { filtered: boolean }) {
-  const sidebarOpen = useAppStore((s) => s.sidebarOpen)
-  const setSidebarOpen = useAppStore((s) => s.setSidebarOpen)
+  const filtersOpen = useAppStore((s) => s.filterSheetOpen)
+  const setFiltersOpen = useAppStore((s) => s.setFilterSheetOpen)
   const inspectorOpen = useAppStore((s) => s.inspectorOpen && s.selectedId !== null)
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen)
 
@@ -94,7 +94,7 @@ function CompactWorkspace({ filtered }: { filtered: boolean }) {
     <div className="min-h-0 flex-1">
       <ActiveView />
       {filtered && (
-        <DialogPrimitive.Root open={sidebarOpen} onOpenChange={setSidebarOpen}>
+        <DialogPrimitive.Root open={filtersOpen} onOpenChange={setFiltersOpen}>
           <SheetContent side="left" aria-describedby={undefined}>
             <VisuallyHidden.Root>
               <DialogPrimitive.Title>Filters</DialogPrimitive.Title>

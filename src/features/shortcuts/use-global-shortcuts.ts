@@ -7,6 +7,7 @@ import { useAppStore } from '@/store'
 import { selectFollowedSide, selectPages, selectSelectedEntry } from '@/store/selectors'
 import { openFromPicker } from '../command/commands'
 import { SEARCH_INPUT_ID } from '../filters/search-field'
+import { toggleFilters } from '../filters/filter-panel'
 import { FIND_INPUT_ID } from '../inspector/find-bar'
 import { inspectorTabs } from '../inspector/inspector-tabs'
 import { VIEWS, viewById } from '../shell/views'
@@ -101,7 +102,8 @@ function handleKey(e: KeyboardEvent): boolean {
       s.openDialog({ type: 'captures' })
       return true
     case 'f':
-      s.setSidebarOpen(!s.sidebarOpen)
+      if (!navigable) return false
+      toggleFilters()
       return true
     case 'g':
       if (!navigable || selectPages(s).length < 2) return false

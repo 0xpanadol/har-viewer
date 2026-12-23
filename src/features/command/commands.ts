@@ -70,6 +70,7 @@ import {
 } from '@/store/selectors'
 import { diffPartner, openDiff, tickedPair } from '../diff/diff-partner'
 import { facetText, filterRequests, hide, showOnly } from '../filters/filter-actions'
+import { areFiltersShown, toggleFilters } from '../filters/filter-panel'
 import { COLUMNS } from '../requests/columns'
 import { VIEWS, viewById } from '../shell/views'
 
@@ -402,13 +403,17 @@ export function buildCommands(state: AppState): CommandGroup[] {
       { id: 'p-light', label: 'Theme: Light', icon: Sun, run: () => store().setTheme('light') },
       { id: 'p-dark', label: 'Theme: Dark', icon: Moon, run: () => store().setTheme('dark') },
       { id: 'p-system', label: 'Theme: System', icon: Monitor, run: () => store().setTheme('system') },
-      {
-        id: 'p-sidebar',
-        label: state.sidebarOpen ? 'Hide filter sidebar' : 'Show filter sidebar',
-        icon: PanelLeft,
-        shortcut: ['F'],
-        run: () => store().setSidebarOpen(!state.sidebarOpen),
-      },
+      ...(viewById(state.view).filtered
+        ? [
+            {
+              id: 'p-sidebar',
+              label: areFiltersShown(state) ? 'Hide filters' : 'Show filters',
+              icon: PanelLeft,
+              shortcut: ['F'],
+              run: toggleFilters,
+            },
+          ]
+        : []),
       {
         id: 'p-preview',
         label: state.urlPreviews ? 'Disable URL previews on hover' : 'Enable URL previews on hover',
