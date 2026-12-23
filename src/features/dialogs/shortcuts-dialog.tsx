@@ -36,7 +36,7 @@ export function ShortcutsDialog() {
                     <span className="text-muted-foreground">{item.label}</span>
                     <span className="flex items-center gap-0.5">
                       {item.keys.map((key, i) =>
-                        key === '/' || key === '–' ? (
+                        item.keys.length > 1 && (key === '/' || key === '–') ? (
                           <span key={i} className="px-0.5 text-subtle-foreground">
                             {key}
                           </span>
