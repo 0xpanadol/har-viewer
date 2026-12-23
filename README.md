@@ -34,7 +34,7 @@ Browser DevTools are great until you need to share a network capture, dig throug
 - **Overview** — totals, status and content-type breakdowns, a group-by pivot table, caching, compression, protocol and average-timing insights, slowest and largest requests.
 - **Issues** — automated checks for failed requests, mixed content, slow TTFB, slow requests, redirect chains, oversized images, large responses, missing cache headers, likely render-blocking resources and duplicates. Passed checks are listed too.
 - **Initiators** — the “who requested what” tree from `_initiator` data or Referer headers.
-- **Compare** — load a second HAR to see what got faster, slower, added or removed.
+- **Compare** — load a second HAR to see what broke, got fixed, faster, slower, added, removed or called more often.
 - **Request diff** — header and body differences between any two requests.
 
 **Act**

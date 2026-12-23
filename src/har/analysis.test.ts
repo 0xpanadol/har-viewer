@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffCaptures, diffHeaders } from './compare'
+import { captureStats, diffCaptures, diffHeaders } from './compare'
 import { profilePerformance, summarize } from './metrics'
 import { buildInitiatorTree } from './initiators'
 import { detectIssues, type IssueCheck } from './issues'
@@ -182,6 +182,69 @@ describe('compare', () => {
     expect(diff.added.map((e) => e.url)).toEqual(['https://x.com/new'])
     expect(diff.removed.map((e) => e.url)).toEqual(['https://x.com/gone'])
     expect(diff.changed[0]!.timeDelta).toBe(300)
+  })
+
+  const api = 'https://x.com/api'
+  const calls = (...overrides: Array<Parameters<typeof entry>[1]>) =>
+    overrides.map((o, i) => entry(i, { url: api, ...o }))
+
+  it('reports a new status even when time and size are the same', () => {
+    const change = (before: number, after: number) =>
+      diffCaptures(calls({ status: before }), calls({ status: after })).changed[0]?.statusChange
+    expect(change(200, 500)).toBe('broke')
+    expect(change(200, 0)).toBe('broke')
+    expect(change(404, 200)).toBe('fixed')
+    expect(change(200, 204)).toBe('other')
+    expect(change(500, 503)).toBe('other')
+    expect(change(200, 200)).toBeUndefined()
+  })
+
+  it('looks at every call to an endpoint and shows the one that changed the most', () => {
+    const [change] = diffCaptures(
+      calls({ time: 50 }, { time: 50 }, { time: 50 }),
+      calls({ time: 50 }, { time: 9000 }, { time: 150 }),
+    ).changed
+    expect(change).toMatchObject({ timeDelta: 8950, calls: { before: 3, after: 3, changed: 2 } })
+    expect(change!.after.id).toBe(1)
+  })
+
+  it('reports an endpoint that is called more or less often', () => {
+    const [change] = diffCaptures(calls({}), calls({}, {}, {})).changed
+    expect(change).toMatchObject({ timeDelta: 0, calls: { before: 1, after: 3, changed: 0 } })
+    expect(diffCaptures(calls({}, {}), calls({}, {})).changed).toEqual([])
+  })
+
+  it('pairs the same calls even when they finish in another order', () => {
+    const missing = { url: `${api}?id=2`, status: 404 }
+    const found = { url: `${api}?id=1` }
+    expect(diffCaptures(calls(found, missing), calls(missing, found)).changed).toEqual([])
+
+    const slow = { requestBody: '{"query":"slow"}', time: 3000 }
+    const fast = { requestBody: '{"query":"fast"}', time: 10 }
+    expect(diffCaptures(calls(slow, fast, {}), calls({}, fast, slow)).changed).toEqual([])
+  })
+
+  it('lists what broke first, however large the other differences are', () => {
+    const at = (path: string, o: Parameters<typeof entry>[1]) => entry(0, { url: `${api}/${path}`, ...o })
+    const { changed } = diffCaptures(
+      [at('slow', {}), at('fixed', { status: 500 }), at('broke', {})],
+      [at('slow', { time: 60_000 }), at('fixed', {}), at('broke', { status: 500 })],
+    )
+    expect(changed.map((c) => c.key.split('/').at(-1))).toEqual(['broke', 'fixed', 'slow'])
+  })
+
+  it('does not compare what is unknown or still in flight', () => {
+    expect(diffCaptures(calls({ size: -1 }), calls({ size: 5000 })).changed).toEqual([])
+    const inFlight = { ...entry(0, { url: api, status: 0, time: 0 }), pending: true }
+    expect(diffCaptures([inFlight], calls({ time: 5000 })).changed).toEqual([])
+    expect(captureStats([inFlight]).errors).toBe(0)
+  })
+
+  it('stays fast when one endpoint is called thousands of times', () => {
+    const many = Array.from({ length: 20_000 }, (_, i) => entry(i, { url: api, time: i % 40 }))
+    const start = performance.now()
+    expect(diffCaptures(many, many.toReversed()).changed).toEqual([])
+    expect(performance.now() - start).toBeLessThan(500)
   })
 
   it('diffs headers case-insensitively', () => {
