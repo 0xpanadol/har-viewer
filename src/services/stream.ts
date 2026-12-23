@@ -2,6 +2,7 @@ import type { Entry, WebSocketMessage } from '@/har/types'
 import { useAppStore } from '@/store'
 import type { LiveEntry } from '@/store/capture-slice'
 import type { ReplayResult } from './replay'
+import { applyCriteriaFromHash } from './url-state'
 
 export interface StreamConfig {
   url: string
@@ -106,9 +107,12 @@ function rejectAllReplays(reason: string): void {
 function handle(msg: ServerMessage): void {
   const store = useAppStore.getState()
   switch (msg.type) {
-    case 'hello':
+    case 'hello': {
+      const firstCapture = store.log === null
       store.openLive({ label: msg.label || defaultStreamLabel(), creator: msg.creator })
+      if (firstCapture) applyCriteriaFromHash()
       break
+    }
     case 'snapshot':
       clearQueue()
       store.snapshotLive(msg.entries)

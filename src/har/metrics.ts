@@ -86,6 +86,7 @@ export interface PerformanceProfile {
 }
 
 export function profilePerformance(entries: readonly Entry[]): PerformanceProfile {
+  let completed = 0
   let cached = 0
   let fresh = 0
   let compressed = 0
@@ -102,6 +103,7 @@ export function profilePerformance(entries: readonly Entry[]): PerformanceProfil
     if (e.method === 'OPTIONS') preflights++
     if (e.raw.connection) connections.add(e.raw.connection)
     if (!e.pending) {
+      completed++
       if (e.status === 304) cached++
       else if (e.status >= 200 && e.status < 400) fresh++
       if (e.status >= 300 && e.status < 400 && e.status !== 304) redirects++
@@ -117,15 +119,15 @@ export function profilePerformance(entries: readonly Entry[]): PerformanceProfil
       } else {
         uncompressed++
       }
+      for (const seg of phaseSegments(e))
+        phaseTotals.set(seg.key, (phaseTotals.get(seg.key) ?? 0) + seg.duration)
     }
 
     const version = (e.httpVersion || 'unknown').toLowerCase()
     versions.set(version, (versions.get(version) ?? 0) + 1)
-    for (const seg of phaseSegments(e))
-      phaseTotals.set(seg.key, (phaseTotals.get(seg.key) ?? 0) + seg.duration)
   }
 
-  const n = entries.length || 1
+  const n = completed || 1
   return {
     cached,
     fresh,
