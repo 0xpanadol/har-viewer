@@ -8,7 +8,7 @@ import { selectAnnotations } from '@/store/selectors'
 import { disconnectStream } from './stream'
 import { parseHarFile } from './parser'
 import * as session from './session'
-import { applyCriteriaFromHash } from './url-state'
+import { applyCriteriaFromHash, clearHash } from './url-state'
 
 const store = () => useAppStore.getState()
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
@@ -181,6 +181,7 @@ export function closeCapture(): void {
     const wasLive = store().source === 'live'
     disconnectStream()
     store().closeCapture()
+    clearHash()
     if (!wasLive) await session.clearSession()
   })
 }

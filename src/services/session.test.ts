@@ -110,7 +110,10 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 beforeEach(() => {
   browser = { captures: new Map(), storage: new FakeStorage(), locks: new Set(), room: Infinity }
   vi.stubGlobal('localStorage', browser.storage)
-  vi.stubGlobal('window', { location: { hash: '' } })
+  vi.stubGlobal('window', {
+    location: { pathname: '/', search: '', hash: '' },
+    history: { replaceState: vi.fn() },
+  })
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
     const controller = new AbortController()

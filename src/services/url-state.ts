@@ -1,4 +1,4 @@
-import type { FilterCriteria, SearchScope } from '@/har/filter'
+import { EMPTY_CRITERIA, type FilterCriteria, type SearchScope } from '@/har/filter'
 import { useAppStore } from '@/store'
 
 const SCOPES: SearchScope[] = ['url', 'headers', 'body', 'all']
@@ -65,6 +65,15 @@ export function decodeCriteria(hash: string): Partial<FilterCriteria> | null {
     maxSize: num(p.get('smax')),
   }
 }
+
+export function writeCriteriaToHash(criteria: FilterCriteria): void {
+  const { pathname, search } = window.location
+  const encoded = encodeCriteria(criteria)
+  window.history.replaceState(null, '', `${pathname}${search}${encoded ? `#${encoded}` : ''}`)
+}
+
+/** Once a capture is closed its filters are no shared link, so the next one must not pick them up. */
+export const clearHash = () => writeCriteriaToHash(EMPTY_CRITERIA)
 
 /** Filters from a shared link win over persisted ones. */
 export function applyCriteriaFromHash(): void {

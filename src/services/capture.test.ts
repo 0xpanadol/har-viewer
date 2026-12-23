@@ -17,7 +17,11 @@ vi.hoisted(() => {
     removeItem: (key: string) => void items.delete(key),
   })
   vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0))
-  vi.stubGlobal('window', { location: { hash: '' } })
+  const location = { pathname: '/', search: '', hash: '' }
+  const replaceState = (_state: unknown, _title: string, url: string) => {
+    location.hash = new URL(url, 'https://x.com').hash
+  }
+  vi.stubGlobal('window', { location, history: { replaceState } })
 })
 
 vi.mock(import('./session'), async (original) => ({
@@ -212,6 +216,21 @@ describe('with notes and pins', () => {
     await settle()
     expect(dialog()).toBeNull()
     expect(store().fileName).toBe('second.har')
+  })
+
+  it('applies the filters of a shared link to the first capture, but not to one opened after closing it', async () => {
+    closeCapture()
+    await settle()
+    window.location.hash = '#q=graphql'
+    openFiles([harFile('a.har', 0)])
+    await settle()
+    expect(store().query).toBe('graphql')
+
+    closeCapture()
+    await settle()
+    openFiles([harFile('b.har', 0)])
+    await settle()
+    expect(store()).toMatchObject({ fileName: 'b.har', query: '' })
   })
 
   it('opens the first file that can be read and merges the rest into it', async () => {
